@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Dependencies for the weekly catalogue job only. The site itself has none.",
+  "dependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "sharp": "0.35.4"
+  }
+}

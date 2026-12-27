@@ -1,7 +1,7 @@
 // App state and shared logic. Themes ask this for data and draw everything themselves.
 {
 const KEY = 'picker.v1';
-const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false });
+const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false });
 // The first draft used other ids for the two people. Anything saved under those moves to p1 and p2, in the same order.
 const convert = o => {
   const old = Object.keys(o.quick || {}).filter(k => k !== 'p1' && k !== 'p2'); if (old.length !== 2) return o;
@@ -9,6 +9,10 @@ const convert = o => {
   const entry = e => e && ({ ...e, who: id(e.who), ratings: keys(e.ratings) }), label = w => w[0].toUpperCase() + w.slice(1);
   return { ...o, names: { p1: label(old[0]), p2: label(old[1]) }, viewer: id(o.viewer), quickWho: id(o.quickWho), quick: keys(o.quick), diary: (o.diary || []).map(entry), draft: entry(o.draft) };
 };
+// The first draft's sample titles were numbered t0, t1 and so on. Point anything saved about them at the real titles.
+// Real shows can have low numbers too, so this runs once and then marks the saved data as real.
+const SAMPLE = 'm445571 m290250 m587792 m814776 m1035259 m501929 m315162 m629542 m614930 m324849 m269149 m961323 m803796 m508965 m324857 m8871 m455207 m545611 m496243 m396535 m666277 m372058 m129 m916224 m20453 m360814 m579974 m61202 m247645 m546554 m661374 m157336 m693134 m361743 m76341 m313369 m122906 m346648 m120467 m2062 m354912 m1022789 m419430 m447332 m329865 m937287 m359724 m96721 m566525 m9470 m10719 m371645 m493529 t66573 t67070 t48891 t94796 t64010 t197067 t31911 t94605 t87108 t76148 t61662 t124834 t246 t79352 t87407 t87739 - t82728 m771 m862 m603 m9603'.split(' ');
+const fromSample = s => { if (s.real) return s; const id = x => /^t\d+$/.test(x) ? SAMPLE[+x.slice(1)] || x : x, e = d => d && ({ ...d, title: id(d.title) }), q = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [id(k), v])); return { ...s, real: true, title: id(s.title), saved: s.saved.map(id), hidden: s.hidden.map(id), diary: s.diary.map(e), draft: e(s.draft), quick: { p1: q(s.quick.p1), p2: q(s.quick.p2) } }; };
 let S = blank();
 try { S = Object.assign(blank(), convert(JSON.parse(localStorage.getItem(KEY) || '{}'))); } catch {}
 const THEMES = {}; let root, model, last = '', past = [], pageScroll = {}, toastTimer;
@@ -19,21 +23,29 @@ const NAMES = { both: 'Both' };
 const setNames = n => { S.names = { ...S.names, ...n }; ['p1', 'p2'].forEach((p, i) => NAMES[p] = String(S.names[p] || '').replace(/[<>&"]/g, '').trim() || `Person ${i + 1}`); };
 const initial = p => NAMES.p1[0].toUpperCase() === NAMES.p2[0].toUpperCase() ? p[1] : NAMES[p][0].toUpperCase();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const get = id => TITLES.find(t => t.id === id);
+const get = id => Catalogue.get(id) || (id ? { id, i: 0, title: 'Title no longer listed', year: 2000, type: 'movie', mins: 0, seasons: 0, lang: '', genres: [], tone: Array(11).fill(.4), blurb: '', about: '', where: 'No listing right now', by: [], cast: [], q: 0, known: 0, mask: 0, gone: true } : undefined);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const niceDate = s => { const [y, m, d] = s.split('-'); return new Date(+y, m - 1, +d).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }); };
-const mins = t => t.type === 'tv' ? `${t.mins} min episodes` : `${Math.floor(t.mins / 60)}h ${String(t.mins % 60).padStart(2, '0')}m`;
+const mins = t => t.type === 'tv' ? (t.mins ? `${t.mins} min episodes` : 'Series') : t.mins < 60 ? `${t.mins}m` : `${Math.floor(t.mins / 60)}h ${String(t.mins % 60).padStart(2, '0')}m`;
 const kind = t => t.type === 'tv' ? (t.seasons === 1 ? '1 season' : `${t.seasons} seasons`) : 'Movie';
-const rebuild = () => { model = Taste.build(S.quick, S.diary); };
+let version = 0; // goes up whenever ratings change, so remembered scores are dropped
+const rebuild = () => { model = Taste.build(S.quick, S.diary); version++; };
 const who = () => S.viewer || 'both';
 const seen = t => S.diary.some(e => e.title === t.id && (e.who === who() || e.who === 'both' || who() === 'both'));
-const pool = () => TITLES.filter(t => t.year >= 2000 && !S.hidden.includes(t.id));
-const fresh = byType => { const l = pool().filter(t => !seen(t) && (!byType || S.type === 'all' || t.type === S.type)); return l.length ? l : TITLES.filter(t => t.year >= 2000); };
+const fresh = byType => {
+  const skip = new Set(S.hidden), w = who(); S.diary.forEach(e => { if (e.who === w || e.who === 'both' || w === 'both') skip.add(e.title); });
+  const l = TITLES.filter(t => !skip.has(t.id) && (!byType || S.type === 'all' || t.type === S.type)); return l.length ? l : TITLES;
+};
 const moodV = () => S.mood ? MOODS[S.mood].v : null;
-const score = (t, v = moodV()) => model.score(t, who(), v);
+// Scoring thousands of titles takes a moment on a phone, so scores are kept until a rating, viewer or mood changes them.
+const kept = new Map();
+const score = (t, v = moodV()) => { const k = `${version}|${who()}|${v || ''}`; let m = kept.get(k); if (!m) { if (kept.size > 3) kept.delete(kept.keys().next().value); kept.set(k, m = new Map()); } let s = m.get(t.id); if (!s) m.set(t.id, s = model.score(t, who(), v)); return s; };
 const festive = t => t.genres.includes('Christmas') && new Date().getMonth() !== 11 ? .25 : 0; // Christmas titles wait for December
-const rank = (list, v = moodV()) => list.map(t => { const s = score(t, v); s.total -= festive(t); return { t, s }; }).sort((a, b) => b.s.total - a.s.total || b.t.year - a.t.year);
+// Leans towards newer titles, and shifts a little each day so Home isn't the same every night.
+const lean = t => Math.max(-.05, (t.year - 2018) * .003);
+const daily = (t, d) => { const x = Math.sin(t.i * 12.9898 + d * 78.233) * 43758.5453; return (x - Math.floor(x) - .5) * .07; };
+const rank = (list, v = moodV(), vary = false, d = Math.floor(Date.now() / 864e5)) => list.map(t => { const s = score(t, v); return { t, s, n: s.total - festive(t) + lean(t) + (vary ? daily(t, d) : 0) + t.known * .04 }; }).sort((a, b) => b.n - a.n);
 const TONE = ['light', 'funny', 'cosy', 'romantic', 'sad', 'tense', 'action-packed', 'clever', 'full of wonder', 'odd', 'scary'];
 const topTones = (t, n = 2) => t.tone.map((v, i) => [v, TONE[i]]).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
 const reason = (t, s = score(t), v = moodV()) => {
@@ -43,61 +55,86 @@ const reason = (t, s = score(t), v = moodV()) => {
 };
 const day = () => new Date().toLocaleDateString('en-AU', { weekday: 'long' });
 // One wildcard: decent on average, but a title the model is unsure about.
-const wildcard = (skip) => { const r = rank(fresh()).filter(x => !skip.includes(x.t.id)); const mid = r.slice(Math.floor(r.length * .25), Math.floor(r.length * .75)); return (mid.sort((a, b) => b.s.sd - a.s.sd || a.t.i - b.t.i)[S.seed % Math.min(5, mid.length || 1)] || {}).t; };
+const wildcard = ranked => { const mid = ranked.slice(60, 460).filter(t => t.known > .25).filter((t, i) => i % 3 === S.seed % 3); return mid.map(t => [score(t).sd, t]).sort((a, b) => b[0] - a[0])[S.seed % Math.min(9, mid.length || 1)]?.[1]; };
 
+let homeKept = {};
 function home() {
-  const all = rank(fresh(S.theme === 'windows')).map(x => x.t); const hero = all[0];
-  const rest = all.slice(1), used = new Set([hero && hero.id]);
-  const row = (id, title, list, n = 14, least = 3) => list.length >= least ? { id, title, items: list.slice(0, n) } : null;
-  const wild = wildcard(all.slice(0, 9).map(t => t.id));
-  const first = rest.slice(0, 11); if (wild) first.splice(3, 0, wild);
-  const loved = S.diary.filter(e => Object.values(e.ratings).some(r => r && r.like >= 75)).map(e => get(e.title))[0];
-  const near = loved ? all.filter(t => t.id !== loved.id).map(t => [t, Taste.cos(t.tone, loved.tone) + t.genres.filter(g => loved.genres.includes(g)).length * .15]).sort((a, b) => b[1] - a[1]).map(x => x[0]) : [];
-  const cat = f => all.filter(f);
-  let rows = [
-    row('top', S.mood ? `When you're ${MOODS[S.mood].label.toLowerCase()}` : `Good for ${day()} night`, first),
-    row('saved', 'Saved for later', S.saved.map(get).filter(t => t && !seen(t)), 14, 1),
-    loved && row('near', `More like ${loved.title}`, near, 10),
-    row('short', 'Under 100 minutes', cat(t => t.type === 'movie' && t.mins < 100)),
-    row('ep', 'Half-hour shows', cat(t => t.type === 'tv' && t.mins <= 32)),
-    row('laugh', 'Proper laughs', cat(t => t.tone[1] > .85)),
-    row('anim', 'Animated', cat(t => t.genres.includes('Animation'))),
-    row('edge', 'Keeps you on edge', cat(t => t.tone[5] > .7)),
-    row('asia', 'Korean, Japanese and Cantonese', cat(t => /Korean|Japanese|Cantonese/.test(t.lang))),
-    row('india', 'Hindi and Telugu', cat(t => /Hindi|Telugu/.test(t.lang))),
-    row('love', 'Love stories', cat(t => t.genres.includes('Romance'))),
-    row('sport', 'Sport and speed', cat(t => t.genres.includes('Sport'))),
-    row('new', 'From the last few years', [...all].sort((a, b) => b.year - a.year)),
-  ].filter(Boolean);
+  const type = S.theme === 'windows' ? S.type : 'all', key = [version, who(), S.mood, type, S.seed, S.hidden.length, new Date().toDateString()].join('|');
+  if (homeKept.key !== key) homeKept = { key, ...rowsFor() };
+  // Saving something adds it to the saved row without rearranging the rest of the page.
+  const { hero, wild } = homeKept, rows = [...homeKept.rows], saved = S.saved.map(get).filter(t => t && !t.gone && !seen(t));
+  if (saved.length) rows.splice(1, 0, { id: 'saved', title: 'Saved for later', items: saved.slice(0, 14) });
   const n = S.detail < 8 ? 0 : Math.max(1, Math.round(S.detail / 100 * rows.length));
   return { hero, rows: rows.slice(0, n), wild };
 }
+function rowsFor() {
+  const all = rank(fresh(S.theme === 'windows'), moodV(), true).map(x => x.t), hero = all[0], used = new Set([hero.id]);
+  // Each title appears once on the page, in the first row that wants it.
+  const row = (id, title, list, n = 14, least = 4) => { const items = []; for (const t of list) { if (items.length >= n) break; if (!used.has(t.id)) items.push(t); } if (items.length < least) return null; items.forEach(t => used.add(t.id)); return { id, title, items }; };
+  const familiar = all.filter(t => t.known >= .12), cat = (id, title, f, list = familiar) => row(id, title, list.filter(f));
+  S.saved.forEach(id => used.add(id));
+  const wild = wildcard(all.filter(t => !used.has(t.id)));
+  const first = row('top', S.mood ? `When you're ${MOODS[S.mood].label.toLowerCase()}` : `Good for ${day()} night`, all.filter(t => t !== wild), 13); if (wild && first) { first.items.splice(3, 0, wild); used.add(wild.id); }
+  const loved = S.diary.filter(e => Object.values(e.ratings).some(r => r && r.like >= 75)).map(e => get(e.title)).find(t => !t.gone);
+  const india = ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Punjabi', 'Bengali', 'Marathi'], year = new Date().getFullYear(), december = new Date().getMonth() === 11;
+  const rows = [
+    first,
+    loved && row('near', `More like ${loved.title}`, nearKept(loved), 10),
+    december && cat('xmas', 'Christmas', t => t.genres.includes('Christmas')),
+    cat('new', 'From the last few years', t => t.year >= year - 2),
+    cat('short', 'Under 100 minutes', t => t.type === 'movie' && t.mins < 100),
+    cat('ep', 'Half-hour shows', t => t.type === 'tv' && t.mins && t.mins <= 32 && !t.genres.includes('Animation')),
+    cat('laugh', 'Proper laughs', t => t.tone[1] > .75),
+    cat('anim', 'Animated', t => t.genres.includes('Animation') && t.lang !== 'Japanese'),
+    cat('edge', 'Keeps you on edge', t => t.tone[5] > .75),
+    cat('korea', 'Korean', t => t.lang === 'Korean'),
+    cat('india', 'Indian', t => india.includes(t.lang)),
+    cat('anime', 'Anime', t => t.genres.includes('Animation') && t.lang === 'Japanese'),
+    cat('china', 'Mandarin and Cantonese', t => t.lang === 'Mandarin' || t.lang === 'Cantonese'),
+    cat('love', 'Love stories', t => t.genres.includes('Romance') && t.tone[3] > .6),
+    cat('sport', 'Sport and speed', t => t.genres.includes('Sport')),
+    cat('malaysia', 'Malaysian', t => t.lang === 'Malay' || t.malaysian, all),
+    cat('japan', 'Japanese, live action', t => t.lang === 'Japanese' && !t.genres.includes('Animation')),
+  ].filter(Boolean);
+  return { hero, rows, wild };
+}
+const near = (t, list) => {
+  const a = t.tone.map(v => v - .3), an = Math.hypot(...a);
+  return list.filter(x => x !== t).map(x => { let d = 0, b = 0, g = 0; for (let i = 0; i < 11; i++) { const v = x.tone[i] - .3; d += a[i] * v; b += v * v; } for (const y of x.genres) if (t.genres.includes(y)) g++; return [x, d / (an * Math.sqrt(b) || 1) + g / Math.max(2, x.genres.length, t.genres.length) * .8 + (x.lang === t.lang ? .15 : 0) + x.q * .5]; }).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+};
+// Search by name: exact first, then names that start with the words, then any that contain them.
+const plainText = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’.:,!?-]/g, ' ').replace(/\s+/g, ' ').trim();
+const search = q => {
+  const w = plainText(q); if (w.length < 2) return [];
+  return [...TITLES, ...EXTRA].map(t => { const n = t.plain ||= plainText(t.title); return [n === w ? 3 : n.startsWith(w + ' ') ? 2 : ` ${n}`.includes(' ' + w) && w.length > 2 ? 1 : 0, t]; }).filter(x => x[0]).sort((a, b) => b[0] - a[0] || b[1].known - a[1].known).map(x => x[1]);
+};
 function ask() {
   const q = S.asked.trim(); if (!q) return null;
-  const r = readMood(q), ql = q.toLowerCase();
-  const byName = ql.length > 2 ? TITLES.filter(t => t.title.toLowerCase().includes(ql)) : [];
+  const r = readMood(q), byName = search(q).slice(0, 5);
   let list = fresh();
   if (r.genres.length) list = list.filter(t => r.genres.some(g => t.genres.includes(g)));
-  if (r.langs.length) list = list.filter(t => r.langs.includes(t.lang));
-  if (r.max) list = list.filter(t => t.mins <= r.max);
+  if (r.langs.length) list = list.filter(t => r.langs.includes(t.lang) || (r.malaysian && t.malaysian));
+  if (r.max) list = list.filter(t => t.mins && t.mins <= r.max);
   if (r.type) list = list.filter(t => t.type === r.type);
   const n = 1 + Math.round(S.detail / 100 * 11);
-  const known = r.v || r.tags.length;
-  return { byName, tags: r.tags, picks: known ? rank(list, r.v).slice(0, n).map(x => ({ t: x.t, why: reason(x.t, x.s, r.v) })) : [], known };
+  const known = r.v || r.tags.length; list = list.filter(t => t.known > .1 || t.lang === 'Malay' || t.malaysian);
+  return { byName, tags: r.tags, picks: known ? rank(list, r.v).map(x => ({ ...x, n: x.n + .25 * (x.s.fit - x.s.like) + x.t.known * .06 })).sort((a, b) => b.n - a.n).slice(0, n).map(x => ({ t: x.t, why: reason(x.t, x.s, r.v) })) : [], known };
 }
 function random() {
-  let list = fresh(true), s = S.seed * 7919 + 13, out = [...list];
-  const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.slice(0, 3 + Math.round(S.detail / 100 * 15));
+  // Truly random, but better known and better liked titles come up more often.
+  let s = S.seed * 7919 + 13; const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647; rnd();
+  return fresh(true).map(t => [Math.log(rnd() + 1e-9) / Math.max(.02, (t.q - .3) * (.3 + t.known) * (festive(t) ? .1 : 1) * (t.year > 2014 ? 1.4 : 1)), t]).sort((a, b) => b[0] - a[0]).slice(0, 3 + Math.round(S.detail / 100 * 15)).map(x => x[1]);
 }
-const QUICK = ['Zootopia', 'Knives Out', 'Parasite', 'La La Land', 'Interstellar', 'The Good Place', 'Get Out', 'Crazy Rich Asians', 'Spirited Away', 'Top Gun: Maverick', '3 Idiots', 'Brooklyn Nine-Nine', 'How the Grinch Stole Christmas', 'Spider-Man: Into the Spider-Verse', 'Train to Busan', 'Ratatouille', 'Mad Max: Fury Road', 'Your Name', 'Fleabag', 'Dune: Part Two', 'Paddington 2', 'KPop Demon Hunters', 'Arrival', 'Crash Landing on You', 'Coco', 'The Grand Budapest Hotel', 'A Quiet Place', 'About Time', 'Avatar: The Last Airbender', 'Ford v Ferrari', 'RRR', 'Everything Everywhere All at Once', 'Elf', 'The Naked Gun', 'Arcane', 'Heartstopper'].map(n => TITLES.find(t => t.title === n));
+const QUICK = 'm269149 m546554 m496243 m313369 m157336 t66573 m419430 m455207 m129 m361743 m20453 t48891 m8871 m324857 m396535 m2062 m76341 m372058 t67070 m693134 m346648 m803796 m329865 t94796 m354912 m120467 m447332 m122906 t246 m359724 m579974 m545611 m10719 m1035259 t94605 t124834'.split(' ');
 const quick = () => {
   const p = S.quickWho || (who() === 'both' ? '' : who()); if (!p) return { p: '' };
   const done = S.quick[p], rated = Object.values(done).filter(v => v != null).length;
-  return { p, rated, next: rated >= 20 ? null : QUICK.find(t => !(t.id in done)), left: Math.max(0, 20 - rated) };
+  return { p, rated, next: rated >= 20 ? null : QUICK.filter(id => !(id in done)).map(get).find(t => !t.gone), left: Math.max(0, 20 - rated) };
 };
-const similar = t => fresh().filter(x => x.id !== t.id).map(x => [x, Taste.cos(x.tone, t.tone) + x.genres.filter(g => t.genres.includes(g)).length * .12]).sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]);
+let nearlyKept = {};
+const nearKept = t => { const k = `${t.id}|${version}`; if (nearlyKept.k !== k) nearlyKept = { k, l: near(t, fresh().filter(x => x.known > .12)) }; return nearlyKept.l; };
+let simKept = {};
+const similar = t => { const k = `${t.id}|${version}|${who()}|${S.hidden.length}`; if (simKept.k !== k) simKept = { k, l: near(t, fresh().filter(x => x.known > .12)).slice(0, 10) }; return simKept.l; };
 
 // Drawing
 let from = '';
@@ -106,7 +143,9 @@ function draw(kindOfChange = '') {
   $$('[data-keep]', root).forEach(e => keep[e.dataset.keep] = [e.scrollLeft, e.scrollTop]);
   const sameRoute = kindOfChange !== 'route';
   const paint = () => {
+    const had = new Map(); $$('img', root).forEach(i => { if (i.complete && i.naturalWidth) had.set(i.className + (i.srcset || i.src), i); });
     root.innerHTML = th.view(api); root.dataset.route = S.route;
+    $$('img', root).forEach(i => { const k = i.className + (i.srcset || i.src), o = had.get(k); if (o) { had.delete(k); i.replaceWith(o); } }); // posters already on screen stay put instead of flickering
     $$('[data-keep]', root).forEach(e => { const k = keep[e.dataset.keep]; if (k && (sameRoute || e.dataset.sticky)) { e.scrollLeft = k[0]; e.scrollTop = k[1]; } });
     if (th.after) th.after(root, api, kindOfChange);
     if (fk) { const f = $(`[data-fk="${CSS.escape(fk)}"]`, root); if (f && (sameRoute || f.matches('input'))) { f.focus({ preventScroll: true }); if (sel != null && f.setSelectionRange) try { f.setSelectionRange(sel, sel); } catch {} } }
@@ -116,12 +155,17 @@ function draw(kindOfChange = '') {
   if (kindOfChange === 'route' && th.transitions && document.startViewTransition && !calm()) { const v = document.startViewTransition(paint); v.ready.catch(() => {}); v.finished.catch(() => {}); } else paint();
 }
 const paintRange = e => e.style.setProperty('--v', ((e.value - e.min) / (e.max - e.min) * 100) + '%');
-function go(route, title) {
+// Give a title's details a moment to arrive, so the page doesn't jump once it's open.
+const ready = t => t && !t.gone && !t.a ? Promise.race([Catalogue.more(t), new Promise(r => setTimeout(r, 350))]) : null;
+let trip = 0;
+async function go(route, title) {
+  const mine = ++trip;
+  const want = route === 'title' ? get(title || S.title) : route === 'home' ? home().hero : null, wait = ready(want); if (wait) { await wait; if (mine !== trip) return; }
   if (route !== S.route || (title && title !== S.title)) { past.push([S.route, S.title]); if (past.length > 30) past.shift(); }
   from = ['title', 'log', 'quick', 'themes'].includes(route) ? 'in' : 'tab'; S.route = route; if (title) S.title = title; save(); draw('route');
   if (!THEMES[S.theme].ownScroll) scrollTo(0, 0);
 }
-function back() { const p = past.pop() || ['home', '']; from = 'out'; S.route = p[0]; if (p[1]) S.title = p[1]; if (S.route === 'log' && !S.draft) S.route = 'home'; save(); draw('route'); if (!THEMES[S.theme].ownScroll) scrollTo(0, 0); }
+function back() { trip++; const p = past.pop() || ['home', '']; from = 'out'; S.route = p[0]; if (p[1]) S.title = p[1]; if (S.route === 'log' && !S.draft) S.route = 'home'; save(); draw('route'); if (!THEMES[S.theme].ownScroll) scrollTo(0, 0); }
 let undo = null;
 function toast(msg, undoFn) { undo = undoFn || null; let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undoFn ? '<button data-act="undo">Undo</button>' : ''}`; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 5000); }
 async function setTheme(id) {
@@ -157,22 +201,34 @@ const ACT = {
   unrate: () => { const q = quick(), ks = Object.keys(S.quick[q.p] || {}); if (ks.length) { delete S.quick[q.p][ks[ks.length - 1]]; rebuild(); save(); draw('rate'); } },
   theme: v => setTheme(v),
   sample: () => {
-    const T = n => TITLES.find(t => t.title === n).id, mk = (n, w, ago, mb, oc, wh, ma, a, b, season = 0) => { const d = new Date(); d.setDate(d.getDate() - ago); return { id: 's' + n, title: T(n), who: w, season, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, moodBefore: mb, occasion: oc, where: wh, moodAfter: ma, ratings: w === 'both' ? { p1: { like: a[0], fit: a[1] }, p2: { like: b[0], fit: b[1] } } : { [w]: { like: a[0], fit: a[1] } } }; };
+    const T = n => TITLES.find(t => t.title === n)?.id || TITLES[0].id, mk = (n, w, ago, mb, oc, wh, ma, a, b, season = 0) => { const d = new Date(); d.setDate(d.getDate() - ago); return { id: 's' + n, title: T(n), who: w, season, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, moodBefore: mb, occasion: oc, where: wh, moodAfter: ma, ratings: w === 'both' ? { p1: { like: a[0], fit: a[1] }, p2: { like: b[0], fit: b[1] } } : { [w]: { like: a[0], fit: a[1] } } }; };
     S.diary = [mk('Game Night', 'both', 2, 'tired', 'Quiet night in', 'Home', 'happy', [84, 90], [78, 88]), mk('Parasite', 'both', 9, 'curious', 'Date night', 'Home', 'stressed', [92, 80], [81, 62]), mk('Derry Girls', 'p2', 12, 'stressed', 'On in the background', 'Home', 'happy', [88, 93], null, 1), mk('Ford v Ferrari', 'p1', 16, 'bored', 'Quiet night in', 'Home', 'happy', [90, 86]), mk('A Quiet Place', 'both', 24, 'tired', 'With friends', "Friend's place", 'stressed', [58, 30], [34, 18]), ...S.diary]; S.sample = true; rebuild(); save(); draw(); toast('Five made-up entries added');
   },
-  reset: () => { const o = S; S = Object.assign(blank(), { names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; rebuild(); }); },
+  reset: () => { const o = S; S = Object.assign(blank(), { real: true, names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; rebuild(); }); },
   undo: () => { if (undo) { undo(); undo = null; save(); draw(); $('#toast').className = ''; } },
 };
+// TMDB asks for this exact notice and its logo, and for JustWatch to be named beside where-to-watch listings.
+const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', watch: 'Where-to-watch listings come from JustWatch, for Australia.', get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
 const api = {
-  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
+  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
   pct: x => Math.round(x * 100), model: () => model,
   list: { mood: Object.entries(MOODS).map(([k, m]) => [k, m.label]), occasion: OCCASIONS.map(x => [x, x]), where: PLACES.map(x => [x, x]) },
 };
 window.App = {
   theme(t) { THEMES[t.id] = t; },
   names(n) { setNames(n); save(); draw(); },
-  start() {
-    root = $('#app'); setNames(); save(); rebuild(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; if (S.route === 'log' && !S.draft) S.route = 'home'; draw();
+  async start() {
+    root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen();
+    const boot = $('#boot'), slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250);
+    try { await Catalogue.load(); } catch { clearTimeout(slow); boot.className = ''; root.innerHTML = '<main class="no-load"><h1>The catalogue didn\'t load</h1><p>Check your connection, then try again.</p><button onclick="location.reload()">Try again</button></main>'; return; }
+    S = fromSample(S); const used = [S.title, S.draft?.title, ...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)];
+    const extra = Catalogue.extra; if (used.some(id => id && !Catalogue.get(id))) await extra(); else setTimeout(extra, 1500);
+    if ((S.route === 'log' && !S.draft) || (S.route === 'title' && get(S.title)?.gone !== undefined)) S.route = 'home';
+    save(); rebuild(); Catalogue.onchange(() => draw()); if (S.route === 'title') await ready(get(S.title));
+    clearTimeout(slow); draw(); Taste.warm(); if (boot.className) { boot.classList.add('off'); setTimeout(() => boot.className = '', calm() ? 0 : 500); }
+  },
+};
+function listen() {
     document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
     document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-askform]')) { S.asked = S.ask; save(); draw('ask'); } });
     document.addEventListener('input', e => {
@@ -183,6 +239,5 @@ window.App = {
       else if (t.dataset.date != null && t.value) { S.draft.date = t.value; save(); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['title', 'log', 'quick', 'themes'].includes(S.route) && !THEMES[S.theme].ownScroll) back(); });
-  },
-};
+}
 }
