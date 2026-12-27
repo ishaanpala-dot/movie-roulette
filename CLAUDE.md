@@ -1,0 +1,105 @@
+# Movie Roulette
+
+A movie and TV picker for a couple, laid out like a streaming service. Used mainly on phones and laptops.
+This folder is a finished clickable prototype. The job is to turn it into the real site on GitHub Pages.
+
+This file is committed to a public repo. Keep names, emails, keys and viewing history out of it.
+
+## Rules that don't bend
+
+- **Costs nothing.** No paid plans, no card on file. If something needs money, stop and ask.
+- **Repo is public** (free GitHub Pages needs it). Never commit keys, `.env`, emails or diary data.
+- **Before the first push:** the prototype hard-codes two real first names as ids and labels (see `quick` in the `blank()` state in `js/core.js`). Change the ids to `p1` and `p2`, load display names from Firestore after sign-in, and convert any saved local data. Do this before the first commit so the names are never in git history.
+- **Real posters are essential.** The owner reports that the poster provider (understood to be TMDB) has approved this use, which includes an AI recommender. Confirm it was TMDB, ask the owner to keep a copy of the reply outside the repo, and follow any conditions in it. The published API terms restrict AI use, so don't go beyond what was approved.
+- **No generic AI-looking design.** See "Themes".
+- The owner enters all keys and passwords themselves.
+
+## What it does
+
+- **Viewers:** person 1, person 2, or both. One shared login, then tap who's watching.
+- **Home:** one big pick, then rows that follow mood, occasion and history. Exactly one wildcard per page.
+- **Ask:** type how you feel, get matching titles with a reason each. No chat. Runs in the browser.
+- **Shuffle:** a page of random movies, shows or both, with reroll and filters.
+- **Title page:** poster, details, fit, where to watch, trailer, log, watchlist, never show.
+- **Diary:** mood before and after, occasion, where, and two sliders per person: liked it, suited the mood. Both people rate a shared watch. TV is rated by season.
+- **Detail slider:** one smooth slider from Minimal (a single pick) to Everything.
+- **Quick start:** each person rates about 20 known titles.
+- **Catalogue:** as large as practical, 2000 onwards, leaning newer. Older titles appear only through search. Include Hollywood, Indian, Korean, Japanese, Chinese-language and Malaysian titles, anime and animation. Drop obscure titles so Shuffle stays good. Show everything, labelled with where to watch in Australia.
+- Christmas titles are pushed down outside December.
+- Nothing is blocked by default. It learns from ratings and "never show".
+
+## The taste model (`js/taste.js`)
+
+Three linked profiles (person 1, person 2, both), as a small Gaussian process. It is Bayesian, so it copes with few ratings and knows when it is unsure, which is what picks the wildcard.
+
+- A solo rating mostly moves that person and nudges the shared taste. A shared rating does the reverse.
+- "Both" is one blended list that favours titles neither would dislike. Never show separate "person 1 likes" and "person 2 likes" sections.
+- Liking and mood fit are predicted separately.
+- **Gap to solve:** the prototype's titles have hand-written tone scores (light, funny, cosy, and so on). Real titles won't. Derive them from genres, keywords and overviews, for example by comparing text embeddings with a description of each tone, computed in the catalogue job. Spot-check about 50 known titles.
+- Once there are around 100 ratings, test a small neural network against this model on held-out ratings. Switch only if it predicts better.
+
+## Code layout
+
+- `js/core.js` state, actions, picks. `js/moods.js` moods and Ask. `js/titles.js` sample catalogue, to be replaced. `js/covers.js` placeholder covers, to be replaced by posters behind the same `cover()` call.
+- `themes/<name>/theme.js` and `theme.css`: each theme draws the entire interface from the shared `api`. Themes never read the catalogue directly.
+- Plain scripts, no framework, no build step. Keep it that way unless there's a strong reason, and ask first.
+- Lazy-load themes once there are more than a few, so 24 themes don't slow the first load.
+
+## New requests from testing the prototype
+
+1. **Light, Dark and Auto in every theme.** All three themes already follow the device through CSS `light-dark()`, and `data-theme` on the root forces one. Add the switch to each Settings screen, remember it per viewer, and design each dark mode properly (the video shop at night, for example).
+2. **Trailers.** On the title page, preview the YouTube trailer in place, muted, with a clear button for sound and full size. TMDB's videos endpoint gives the YouTube id. Use the `youtube-nocookie.com` embed, load it only when needed, don't autoplay under reduced motion, and don't cover the player. Hide the area if there is no trailer.
+3. **Watchlist that's easy to reach.** "Saved" becomes **Watchlist**, with its own place in every theme's main navigation, one-tap add from any poster, a count, and filters for "what we can stream" and "under 100 minutes".
+4. **Links to every service that has it.** Show all options (stream, rent, buy, free), each linking to that title's own page. See "Where to watch".
+5. **More animation,** in each theme's own style: shared-poster transitions, the roulette moment on Shuffle, saving to the watchlist, finishing a rating. Motion should answer a tap, not decorate scrolling. Keep it smooth on phones and respect reduced motion.
+6. **More intuitive throughout.** The most common actions (pick, save, log) should take one or two taps from anywhere.
+
+**Name:** Movie Roulette. The owner's other idea used a streaming company's trademark, which is risky on a public site.
+
+## Data sources, checked 27 December 2026
+
+Re-check each one's terms and limits before building on it.
+
+- **TMDB:** catalogue, posters, trailers, cast, keywords. Show their required attribution notice and logo. Read the current terms for attribution wording and how long data may be cached.
+- **Where to watch:** TMDB's watch-provider data says who has a title but does **not** give direct links, only a TMDB page. It requires crediting JustWatch. For direct links, compare:
+  - Watchmode: free plan, 2,500 credits a month, non-commercial with attribution. A third-party listing says cached data must be refreshed within 30 days and that the plan covers three countries, so confirm both, and that Australia is included.
+  - Streaming Availability API (Movie of the Night): free plan listed at 100 requests a day, with links down to season and episode. Check whether its filter search returns many titles per request, which would cover far more of the catalogue.
+  - Neither may cover everything. Prioritise the watchlist, home picks and popular titles. Fall back to the TMDB watch page, and label it honestly. Never guess a link.
+- **Firebase free plan:** 50,000 reads, 20,000 writes and 20,000 deletes a day, 1 GiB stored. Google sign-in, with security rules that allow only the owner's chosen account.
+
+**Keys:** the site is static, so any key it uses is public. Build the catalogue in a scheduled GitHub Action with keys in GitHub Secrets, and publish only the resulting JSON, split into small files. The Firebase web config is meant to be public; the security rules are what protect the data, so test that a signed-out visitor can't read or write anything.
+
+## Themes
+
+24 at launch. Each must feel like a different platform: its own layout, navigation, poster style, controls, motion, loading screen and wording. Changing colours and fonts alone is not a theme.
+
+- Research real references first (published design guidelines, photos of real places) and follow them closely. For the Apple-style theme, match Apple's colours, button placement and corner shapes.
+- No real logos, brand names, characters or app artwork. Capture the feel.
+- Avoid the usual generated look: identical rounded cards, purple gradients, cream with a serif and terracotta, near-black with one neon accent, all-caps labels above headings, fade-up on every section.
+- Done: Glass (`apple`), Desktop (`windows`), Video shop (`videoshop`). The owner is happy with these, so keep their look.
+- To build, in batches the owner approves:
+  - Places: drive-in, grand old cinema, rainy Tokyo night
+  - Moods: blanket fort, pastel dream, film noir
+  - Clean: premium streamer, print magazine, art gallery
+  - Software: retro computer
+  - Cars: Italian supercar, German precision, night street racing
+  - Sport: squash court, stadium scoreboard
+  - Games: pixel arcade, fantasy quest
+  - Holidays: Christmas, Halloween, Diwali, Lunar New Year
+
+A theme is finished when every screen works at 390px and 1366px, in light and dark, with the detail slider at 0 and 100, by keyboard, and with no sideways scrolling.
+
+## Build order
+
+Stop for the owner's approval after each stage.
+
+1. Run the prototype locally. Replace the names with neutral ids, create the repo, turn on Pages.
+2. Catalogue job: TMDB data, tone scores, real posters, trailers, attribution.
+3. Sign-in and sync with Firebase. Offer to import what's saved in the browser.
+4. The six requests above, in the three existing themes.
+5. Ask with a small embedding model in the browser, loaded only when first used, with the key-word matcher as fallback.
+6. Where-to-watch links.
+7. The other 21 themes, three or four at a time.
+8. Final check, then launch.
+
+For every stage, test these in each theme at phone and laptop size: choose a viewer, open a title, log and rate it, edit, delete and undo, rate 20 quick-start titles, ask, shuffle, switch theme.
