@@ -55,7 +55,7 @@ const reason = (t, s = score(t), v = moodV()) => {
 };
 const day = () => new Date().toLocaleDateString('en-AU', { weekday: 'long' });
 // One wildcard: decent on average, but a title the model is unsure about.
-const wildcard = ranked => { const mid = ranked.slice(60, 460).filter(t => t.known > .25); return mid.map(t => [score(t).sd, t]).sort((a, b) => b[0] - a[0])[S.seed % Math.min(9, mid.length || 1)]?.[1]; };
+const wildcard = ranked => { const mid = ranked.slice(60, 460).filter(t => t.known > .25).filter((t, i) => i % 3 === S.seed % 3); return mid.map(t => [score(t).sd, t]).sort((a, b) => b[0] - a[0])[S.seed % Math.min(9, mid.length || 1)]?.[1]; };
 
 let homeKept = {};
 function home() {
