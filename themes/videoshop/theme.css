@@ -54,6 +54,7 @@
 & .v-turn{height:44px;margin-top:14px;font:400 21px/1 "Patrick Hand",cursive;text-decoration:underline;text-underline-offset:4px}
 & .v-slip{background:var(--paper);color:var(--pk);padding:26px 24px 30px;position:relative;box-shadow:0 6px 16px rgb(0 0 0/.18);flex:1 1 320px;max-width:480px;--zz:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/16px 100%;-webkit-mask:var(--zz);mask:var(--zz)}
 & .v-slip h1,& .v-ret h1{font:400 28px/1.05 "Bowlby One",Impact;text-wrap:balance}& .v-slip p{margin-top:8px}& .v-slip h2{font:400 19px/1.1 "Bowlby One",Impact;margin-bottom:10px}& .v-slip small{color:#5B6168;font-size:13px}
+& .v-credit .tmdb{margin:4px 0 12px}& .v-slip dd{max-width:200px}
 & .v-slip dl{display:grid;grid-template-columns:1fr auto;gap:0 16px;margin:14px 0 4px;border-top:2px solid #1B1F24}& .v-slip dt,& .v-slip dd{padding:8px 0;border-bottom:1px dashed #9AA1A6}& .v-slip dd{font-weight:800;text-align:right}
 /* bin */
 & .v-binpage{max-width:900px;margin:auto;text-align:center;padding:16px 0 0}& .v-binbar{display:flex;flex-wrap:wrap;gap:14px 26px;justify-content:center;align-items:center;margin:20px 16px 26px}

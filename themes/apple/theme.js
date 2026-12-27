@@ -45,10 +45,10 @@ ${r.picks.length > 1 ? `<div class="a-group">${r.picks.slice(1).map(x => listRow
 <div class="a-tcol"><div class="a-tcover">${cover(t)}</div><div class="a-tmain"><h1>${A.esc(t.title)}</h1><p class="a-meta">${t.genres.join(', ')}</p><p class="a-meta">${t.year}, ${A.kind(t)}, ${A.mins(t)}</p>
 <button class="a-prom wide" data-act="log:${t.id}">Log as watched</button>
 <div class="a-acts"><button data-act="save:${t.id}" data-fk="tsave"><i>${I(saved ? 'check' : 'plus', 2.1)}</i>${saved ? 'Saved' : 'Save'}</button><button data-act="hide:${t.id}" data-fk="thide"><i>${I('hide', 2)}</i>${hid ? 'Allow again' : 'Never show'}</button></div>
-<p class="a-desc">${A.esc(t.blurb)}</p></div></div>
+<p class="a-desc">${A.esc(t.about)}</p></div></div>
 ${d > 15 && !old ? `<h2 class="a-gh">For ${A.who() === 'both' ? 'you two' : A.NAMES[A.who()]}</h2><div class="a-group"><div class="a-kv"><span>Likely to enjoy</span><b>${A.model().n ? A.pct(s.like) + '%' : 'Needs a few ratings'}</b></div>${A.S.mood ? `<div class="a-kv"><span>Suits ${MOODS[A.S.mood].label.toLowerCase()}</span><b>${A.pct(s.fit)}%</b></div>` : ''}<div class="a-kv"><span>Why</span><b>${A.esc(A.reason(t))}</b></div>${d > 60 ? `<div class="a-kv"><span>Confidence</span><b>${s.sd > .22 ? 'Still learning' : s.sd > .15 ? 'Fair' : 'Good'}</b></div>` : ''}</div>` : ''}
-<h2 class="a-gh">Where to watch</h2><div class="a-group"><div class="a-kv"><span>${t.where}</span><b>Australia</b></div></div><p class="a-foot">Sample listing. Real availability arrives with the full catalogue.</p>
-${d > 40 ? `<h2 class="a-gh">Details</h2><div class="a-group"><div class="a-kv"><span>Language</span><b>${t.lang}</b></div><div class="a-kv"><span>Feels</span><b>${A.topTones(t, 3).join(', ')}</b></div></div>` : ''}
+<h2 class="a-gh">Where to watch</h2><div class="a-group"><div class="a-kv"><span>${A.esc(t.where)}</span><b>Australia</b></div></div><p class="a-foot">Listings from JustWatch.</p>
+${d > 40 ? `<h2 class="a-gh">Details</h2><div class="a-group"><div class="a-kv"><span>Language</span><b>${t.lang}</b></div><div class="a-kv"><span>Feels</span><b>${A.topTones(t, 3).join(', ')}</b></div>${t.by.length ? `<div class="a-kv"><span>${t.type === 'tv' ? 'Created by' : 'Directed by'}</span><b>${A.esc(t.by.join(', '))}</b></div>` : ''}${t.cast.length ? `<div class="a-kv"><span>With</span><b>${A.esc(t.cast.slice(0, 4).join(', '))}</b></div>` : ''}</div>` : ''}
 ${shelf({ id: 'sim', title: 'More like this', items: A.similar(t) })}</main>`;
   },
   log: () => {
@@ -75,7 +75,8 @@ ${d.id ? `<div class="a-group"><button class="a-cell red" data-act="del:${d.id}"
 <h2 class="a-gh">How much to show</h2><div class="a-group"><div class="a-sl det"><div class="a-ends"><span>Minimal</span><span>Everything</span></div><input type="range" aria-label="How much to show" min="0" max="100" value="${A.S.detail}" data-detail data-fk="detail"></div></div><p class="a-foot">At Minimal, Home shows a single pick.</p>
 <h2 class="a-gh">Theme</h2><div class="a-group">${Object.values(A.THEMES).map(t => `<button class="a-lrow slim" data-act="theme:${t.id}"><span class="a-sw">${t.swatch}</span><span class="a-lt"><b>${t.name}</b><small>${t.line}</small></span>${A.S.theme === t.id ? `<i class="a-tick">${I('check', 2.4)}</i>` : ''}</button>`).join('')}</div>
 <h2 class="a-gh">Your taste</h2><div class="a-group">${['p1', 'p2'].map(p => `<button class="a-cell" data-act="quickwho:${p}"><span>Rate titles as ${A.NAMES[p]}</span><b>${Object.values(A.S.quick[p]).filter(v => v != null).length} of 20</b><i class="a-chev">${I('right', 2.4)}</i></button>`).join('')}</div>
-<div class="a-group">${A.S.sample ? '' : '<button class="a-cell blue" data-act="sample">Fill diary with made-up entries</button>'}<button class="a-cell red" data-act="reset">Clear everything</button></div><p class="a-foot">This draft saves in this browser only. Covers and listings are placeholders.</p></main>`,
+<div class="a-group">${A.S.sample ? '' : '<button class="a-cell blue" data-act="sample">Fill diary with made-up entries</button>'}<button class="a-cell red" data-act="reset">Clear everything</button></div><p class="a-foot">Everything is saved in this browser only, for now.</p>
+<h2 class="a-gh">Credits</h2><div class="a-group"><div class="a-credit">${A.credits.logo}<p>${A.credits.tmdb}</p></div></div><p class="a-foot">${A.credits.watch} ${A.credits.size}.</p></main>`,
   quick: () => {
     const q = A.quick();
     return `<main class="a-quick a-grouped"><header class="a-nav solid"><button class="a-round a-glass" data-act="back" aria-label="Close">${I('x', 2.2)}</button><span class="a-prog"><i style="width:${(q.rated || 0) * 5}%"></i></span><button class="a-round a-glass" data-act="unrate" aria-label="Undo last">${I('undo', 2)}</button></header>

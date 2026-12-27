@@ -40,7 +40,10 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 
 ## Code layout
 
-- `js/core.js` state, actions, picks. `js/moods.js` moods and Ask. `js/titles.js` sample catalogue, to be replaced. `js/covers.js` placeholder covers, to be replaced by posters behind the same `cover()` call.
+- `js/core.js` state, actions, picks. `js/moods.js` moods and Ask. `js/catalogue.js` loads the published catalogue. `js/covers.js` posters behind the `cover()` call, with a plain cover when there isn't one.
+- `catalogue/` is the weekly job: `fetch.mjs` collects from TMDB, `tone.mjs` scores tone, `build.mjs` writes the files. `.github/workflows/site.yml` runs it and publishes the site. `node catalogue/get-data.mjs` copies the live data for local work.
+- The main list (about 13,000 well-known titles from 2000 on) feeds every suggestion. Older and lesser-known titles are found only by searching.
+- Catalogue data is never committed: TMDB allows it to be kept for six months at most, and git history keeps things forever.
 - `themes/<name>/theme.js` and `theme.css`: each theme draws the entire interface from the shared `api`. Themes never read the catalogue directly.
 - Plain scripts, no framework, no build step. Keep it that way unless there's a strong reason, and ask first.
 - Lazy-load themes once there are more than a few, so 24 themes don't slow the first load.

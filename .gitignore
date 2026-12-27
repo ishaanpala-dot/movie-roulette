@@ -4,3 +4,7 @@
 node_modules/
 .DS_Store
 Thumbs.db
+
+# Made by the catalogue job, never committed
+data/
+work/

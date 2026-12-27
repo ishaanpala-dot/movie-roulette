@@ -55,18 +55,19 @@ for (const p of pinned) { const type = p[0] === 'm' ? 'movie' : 'tv'; if (!found
 console.log('New titles found by each search', counts); console.log('Total', found.size);
 if (found.size < 3000) throw Error('Far fewer titles than expected, so the published catalogue is left alone');
 
-const names = l => (l || []).map(x => x.name), file = fs.createWriteStream(`${out}/raw.jsonl`); let n = 0, gone = 0;
+const names = l => (l || []).map(x => x.name), file = fs.createWriteStream(`${out}/raw.jsonl`); let n = 0, gone = 0, listed = 0;
 await pool([...found.values()], 20, async ({ type, id }) => {
   const d = await api(`${type}/${id}`, { append_to_response: 'keywords,videos,credits,watch/providers', include_video_language: 'en,null,ko,ja,hi,ta,te,ml,zh,cn,ms' });
   if (++n % 2000 === 0) console.log(n, 'done'); if (!d || d.adult) { gone++; return; }
   const au = d['watch/providers']?.results?.AU || {}, k = d.keywords || {};
+  if (Object.values(au).some(l => l[0]?.provider_name)) listed++;
   file.write(JSON.stringify({
     id: type[0] + id, type, title: d.title || d.name, original: d.original_title || d.original_name, date: d.release_date || d.first_air_date, lang: d.original_language, countries: d.origin_country || [],
     mins: type === 'movie' ? d.runtime : d.episode_run_time?.[0] || d.last_episode_to_air?.runtime || d.next_episode_to_air?.runtime || 0, seasons: d.number_of_seasons || 0,
     genres: names(d.genres), keywords: names(k.keywords || k.results), overview: d.overview, tagline: d.tagline, poster: d.poster_path, backdrop: d.backdrop_path, votes: d.vote_count, rating: d.vote_average, popularity: d.popularity,
     cast: names(d.credits?.cast?.slice(0, 6)), by: type === 'movie' ? names(d.credits?.crew?.filter(c => c.job === 'Director')) : names(d.created_by),
     videos: (d.videos?.results || []).filter(v => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(v.type)).map(v => [v.key, v.type, v.official ? 1 : 0, v.iso_639_1, v.size, v.published_at?.slice(0, 10)]),
-    au: Object.fromEntries(['flatrate', 'free', 'ads', 'rent', 'buy'].filter(x => au[x]).map(x => [x, names(au[x])])), auLink: au.link || '',
+    au: Object.fromEntries(['flatrate', 'free', 'ads', 'rent', 'buy'].filter(x => au[x]).map(x => [x, au[x].map(s => s.provider_name)])), auLink: au.link || '',
   }) + '\n');
 });
-await new Promise(r => file.end(r)); console.log(`Saved ${n - gone} titles, ${gone} no longer exist`);
+await new Promise(r => file.end(r)); if (!listed) throw Error('No streaming services came back, so something has changed at TMDB'); console.log(`${listed} have an Australian listing`); console.log(`Saved ${n - gone} titles, ${gone} no longer exist`);
