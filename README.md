@@ -21,5 +21,5 @@ The site works without signing in, saving to the browser. Signing in with Google
 
 ## Credits
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch listings come from JustWatch. Links to each service, and some listings, are provided by [Streaming Availability API by Movie of the Night](https://www.movieofthenight.com/about/api).
+This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch listings come from JustWatch.
 - Ask uses a small language model made from [potion-base-4M](https://huggingface.co/minishlab/potion-base-4M) by Minish (MIT licence). It runs in the browser, so what you type stays on your device.
