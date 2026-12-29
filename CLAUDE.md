@@ -87,7 +87,7 @@ Re-check each one's terms and limits before building on it.
 - No real logos, brand names, characters or app artwork. Capture the feel.
 - Avoid the usual generated look: identical rounded cards, purple gradients, cream with a serif and terracotta, near-black with one neon accent, all-caps labels above headings, fade-up on every section.
 - The first three, Glass (`apple`), Desktop (`windows`) and Video shop (`videoshop`): the owner is happy with these, so keep their look.
-- The owner found many of the others too alike: same page, different paint. A new or reworked theme needs its own way of browsing Home, and its own shape for the spotlight. Done so far: `gallery` (a wall you walk along), `noir` (an evidence board you drag), `arcade` (a character select), `mac` (windows and a Dock) and `guide` (a TV programme grid). The rest still have rows under a main pick.
+- The owner found many of the others too alike: same page, different paint. A new or reworked theme needs its own way of browsing Home, and its own shape for the spotlight. Done so far: `gallery` (a wall you walk along), `noir` (an evidence board you drag), `arcade` (a character select), `mac` (windows and a Dock), `guide` (a TV programme grid), `tokyo` (a lane you walk down), `drivein` (a car radio that tunes the screen), `palace` (a stage with acts) and `fort` (a pop-up book). The rest still have rows under a main pick. `Kit.steps()` handles the wheel, arrow keys and swipes for a Home that moves a step at a time.
 - The other 23 are built:
   - Clean: `streamer`, `magazine`, `gallery`
   - Software: `retro`, `mac`, `guide`
