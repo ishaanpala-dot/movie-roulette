@@ -30,3 +30,10 @@ input[type=range]{--v:50%}
 .k-range input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--th-w,26px);height:var(--th-h,26px);margin-top:calc((var(--tk-h,8px) - var(--th-h,26px))/2 - var(--tk-bw,0px));border-radius:var(--th-r,50%);border:var(--th-b,0);background:var(--th);box-shadow:var(--th-s,none)}
 .k-range input::-moz-range-thumb{box-sizing:border-box;width:var(--th-w,26px);height:var(--th-h,26px);border-radius:var(--th-r,50%);border:var(--th-b,0);background:var(--th);box-shadow:var(--th-s,none)}
 .k-src a,.k-set a,.k-ways a{color:inherit}
+/* Spacing most themes share. A theme's own rules win over these */
+.k-src{font-size:14px;color:var(--sec);margin-top:10px}.k-dl dt{color:var(--sec)}.k-dl dd{font-weight:700}.k-dl>div+div{border-top:1px solid var(--rule)}
+.k-field{margin-top:20px}.k-field legend{font-weight:700;margin-bottom:8px}.k-range output{font-weight:700}.k-rate2{display:grid;gap:14px;margin-top:20px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}.k-rate2~.k-acts{margin-top:24px}
+.k-set p{margin-top:8px}.k-set h3{font-size:16px;margin:14px 0 8px}.k-set .k-acts{margin-top:12px}.k-themes small{color:var(--sec);font-size:14px;line-height:18px}
+.k-date,.k-text input{background:var(--field,var(--card));color:var(--tx);border:1px solid var(--edge,var(--sec))}
+.k-quick{text-align:center;max-width:620px;margin:auto;padding:20px}.k-quick .k-back{display:flex}.k-quick .k-art{width:min(220px,54vw);margin:auto}.k-quick>h1{margin-top:18px}.k-quick .k-acts{justify-content:center;margin-top:18px}.k-quick>p{margin-bottom:14px}
+.k-nav em{position:absolute;top:0;right:0;min-width:20px;padding:0 5px;font-size:13px;line-height:20px;font-style:normal;text-align:center}.k-signin small{display:block}

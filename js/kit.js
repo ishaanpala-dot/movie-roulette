@@ -23,6 +23,10 @@ const wide = t => t.wide ? `https://image.tmdb.org/t/p/w780/${t.wide}.jpg` : '';
 const still = (t, cls = '') => `<span class="k-still ${cls}" style="${colours(t)}">${wide(t) ? `<img src="${wide(t)}" alt="" decoding="async">` : ''}</span>`;
 const wild = (h, r, t) => r.id === 'top' && t === h.wild ? '<span class="k-wild">Wild card</span>' : '';
 const back = label => `<button class="k-back" data-act="back">${icon('back', 2.4)}<span>${label || 'Back'}</span></button>`;
+// Whole screens that only differ in dressing: q-art wraps the poster, h the headings
+const quickPage = (cls, wrap = x => x, h = (x, big) => `<h1 class="${big ? 'k-big' : ''}">${x}</h1>`) => { const q = quick(); return `<main class="k-quick ${cls}">${back('Stop here')}${q.mode === 'who' ? `${h('Who’s rating?', 1)}<div class="k-acts">${['p1', 'p2'].map(p => btn('quickwho:' + p, A.esc(A.NAMES[p]))).join('')}</div>` : q.mode === 'done' ? `${h(W.enough || 'That’s enough to start', 1)}<p>Picks for ${q.name} now use these ratings.</p><div class="k-acts">${btn('go:home', W.home)}</div>` : `${wrap(`<div class="k-art" data-hero>${cover(q.t)}</div>`)}${h(A.esc(q.t.title))}<p>${q.name}, ${q.left} to go</p>${q.rates}${q.acts}`}</main>`; };
+const logBody = (l, who = 'Who watched') => `${field([who, l.who])}<div class="k-rate2">${l.rates.map(r => `<div class="k-rate"><h2>${r.name}</h2>${r.html}</div>`).join('')}</div>${l.fields.map(field).join('')}${l.acts}`;
+const panels = cls => `<div class="k-cols">${settings().map(s => `<section class="${cls} s-${s.id}"><h2>${s.title}</h2>${s.html}</section>`).join('')}</div>`;
 const saveBtn = (t, cls = '') => btn(`save:${t.id}`, A.isSaved(t) ? W.saved : W.save, cls);
 
 // Title page
@@ -80,5 +84,5 @@ const settings = () => { const y = A.sync, s = A.services(), forWho = A.who() ==
     { id: 'credits', title: W.credits, html: `${A.credits.logo}<p>${A.credits.tmdb}</p><p>${A.credits.watch}</p><p>${A.credits.size}.</p>` },
   ]; };
 const signin = () => A.sync.on ? '' : `<div class="k-signin">${link('signin', 'Sign in with Google')}<small>${e(A.sync.problem) || 'One account for both your phones and laptops'}</small></div>`;
-return { W, e, btn, link, pick, range, dl, you, colours, nav, post, wide, still, wild, back, saveBtn, ways, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
+return { W, e, btn, link, pick, range, dl, you, colours, nav, post, quickPage, logBody, panels, wide, still, wild, back, saveBtn, ways, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
 };
