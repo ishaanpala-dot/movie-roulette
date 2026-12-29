@@ -18,9 +18,10 @@ const colours = t => { const p = palette(t); return `--g:${p[0]};--a:${p[1]};--b
 
 const nav = (items, cls = '') => { const r = S().route, on = { title: 'home', log: 'diary', quick: 'settings' }[r] || r, n = S().saved.length;
   return `<nav class="k-nav ${cls}" aria-label="Main">${items.map(([k, l, i]) => `<button ${k === 'watchlist' ? 'data-wl' : ''} data-act="go:${k}" data-fk="n-${k}" ${on === k ? 'aria-current="page"' : ''}>${i ? `<i>${i.startsWith('<') ? i : icon(i, 2)}</i>` : ''}<span>${l}</span>${k === 'watchlist' && n ? `<em>${n}</em>` : ''}</button>`).join('')}</nav>`; };
-const post = (t, { cls = '', attr = '', under = '', on = '', add = true } = {}) => `<div class="k-post ${cls}" data-key="p${t.id}" ${attr.includes('style=') ? attr.replace('style="', `style="${colours(t)};`) : `${attr} style="${colours(t)}"`}><button class="k-open" data-act="open:${t.id}" data-fk="o-${t.id}" aria-label="${e(t.title)}">${cover(t)}${on}</button>${add ? A.add(t) : ''}${under}</div>`;
+const post = (t, { cls = '', attr = '', under = '', on = '', add = true, art } = {}) => `<div class="k-post ${cls}" data-key="p${t.id}" ${attr.includes('style=') ? attr.replace('style="', `style="${colours(t)};`) : `${attr} style="${colours(t)}"`}><button class="k-open" data-act="open:${t.id}" data-fk="o-${t.id}" aria-label="${e(t.title)}">${art || cover(t)}${on}</button>${add ? A.add(t) : ''}${under}</div>`;
 const wide = t => t.wide ? `https://image.tmdb.org/t/p/w780/${t.wide}.jpg` : '';
-const still = (t, cls = '') => `<span class="k-still ${cls}" style="${colours(t)}">${wide(t) ? `<img src="${wide(t)}" alt="" decoding="async">` : ''}</span>`;
+const still = (t, cls = '') => `<span class="k-still ${cls}" style="${colours(t)}">${wide(t) ? `<img src="${wide(t)}" alt="" decoding="async">` : coverArt(t)}</span>`;
+const tile = t => !wide(t) ? cover(t, 'k-tile') : `<span class="cover k-tile"><img src="${wide(t).replace('w780', 'w300')}" srcset="${wide(t).replace('w780', 'w300')} 300w, ${wide(t)} 780w" sizes="auto, (min-width:800px) 300px, 60vw" alt="" loading="lazy" decoding="async" data-title="${e(t.title)}"></span>`;
 const wild = (h, r, t) => r.id === 'top' && t === h.wild ? '<span class="k-wild">Wild card</span>' : '';
 const back = label => `<button class="k-back" data-act="back">${icon('back', 2.4)}<span>${label || 'Back'}</span></button>`;
 // Whole screens that only differ in dressing: q-art wraps the poster, h the headings
@@ -31,6 +32,7 @@ const saveBtn = (t, cls = '') => btn(`save:${t.id}`, A.isSaved(t) ? W.saved : W.
 
 // Title page
 const ways = t => (t.ways || []).length ? t.ways.map(([k, l]) => [k, `<span class="k-ways">${l.map(o => A.option(o)).join('') || 'Available'}</span>`]) : [['Watch on', e(t.where)]];
+const match = t => A.model().n ? A.pct(A.score(t).like) : null; // how likely they are to enjoy it, or nothing until there are ratings
 const fits = t => { if (S().detail <= 15 || t.year < 2000) return []; const s = A.score(t); return [['Likely to enjoy', A.model().n ? `${A.pct(s.like)}%` : 'Needs a few ratings'], ...(S().mood ? [[`Suits ${MOODS[S().mood].label.toLowerCase()}`, `${A.pct(s.fit)}%`]] : []), ['Why', e(A.reason(t))], ...(S().detail > 60 ? [['Confidence', s.sd > .22 ? 'Still learning' : s.sd > .15 ? 'Fair' : 'Good']] : [])]; };
 const facts = t => S().detail <= 40 ? [] : [['Language', e(t.lang)], ['Feels', A.topTones(t, 3).join(', ')], ...(t.by.length ? [[t.type === 'tv' ? 'Created by' : 'Directed by', e(t.by.join(', '))]] : []), ...(t.cast.length ? [['With', e(t.cast.slice(0, 4).join(', '))]] : [])];
 const source = t => `<p class="k-src">${A.credits.listing} <a href="${t.page}" target="_blank" rel="noopener">${A.tmdbText(t)}</a></p>`;
@@ -84,5 +86,5 @@ const settings = () => { const y = A.sync, s = A.services(), forWho = A.who() ==
     { id: 'credits', title: W.credits, html: `${A.credits.logo}<p>${A.credits.tmdb}</p><p>${A.credits.watch}</p><p>${A.credits.size}.</p>` },
   ]; };
 const signin = () => A.sync.on ? '' : `<div class="k-signin">${link('signin', 'Sign in with Google')}<small>${e(A.sync.problem) || 'One account for both your phones and laptops'}</small></div>`;
-return { W, e, btn, link, pick, range, dl, you, colours, nav, post, quickPage, logBody, panels, wide, still, wild, back, saveBtn, ways, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
+return { W, e, btn, link, pick, range, dl, you, colours, nav, post, tile, quickPage, logBody, panels, wide, still, wild, back, saveBtn, ways, match, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
 };
