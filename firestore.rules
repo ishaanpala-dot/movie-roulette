@@ -16,7 +16,7 @@ service cloud.firestore {
 
     // One profile, named after the account that started it. Up to four linked accounts share it.
     match /homes/{home} {
-      function shape() { return request.resource.data.keys().hasOnly(['members', 'names', 'quick', 'diary', 'saved', 'hidden']); }
+      function shape() { return request.resource.data.keys().hasOnly(['members', 'names', 'quick', 'diary', 'saved', 'hidden', 'services']); }
       function change() { return request.resource.data.members.diff(resource.data.members); }
       function same() { return request.resource.data.members == resource.data.members; }
       // The owner can unlink anyone else. A linked account can only unlink itself.

@@ -1,7 +1,7 @@
 // App state and shared logic. Themes ask this for data and draw everything themselves.
 {
 const KEY = 'picker.v1';
-const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false, look: {}, wl: { stream: false, short: false } });
+const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], services: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false, look: {}, wl: { stream: false, short: false } });
 // The first draft used other ids for the two people. Anything saved under those moves to p1 and p2, in the same order.
 const convert = o => {
   const old = Object.keys(o.quick || {}).filter(k => k !== 'p1' && k !== 'p2'); if (old.length !== 2) return o;
@@ -109,7 +109,16 @@ const search = q => {
   return [...TITLES, ...EXTRA].map(t => { const n = t.plain ||= plainText(t.title); return [n === w ? 3 : n.startsWith(w + ' ') ? 2 : ` ${n}`.includes(' ' + w) && w.length > 2 ? 1 : 0, t]; }).filter(x => x[0]).sort((a, b) => b[0] - a[0] || b[1].known - a[1].known).map(x => x[1]);
 };
 // The watchlist, newest first, with its two filters.
-const watchlist = () => { const all = S.saved.map(get).filter(t => t && !t.gone), f = S.wl; return { all, items: all.filter(t => (!f.stream || t.stream.length || t.free.length) && (!f.short || (t.mins && t.mins < 100))) }; };
+const watchlist = () => { const all = S.saved.map(get).filter(t => t && !t.gone), f = S.wl; return { all, items: all.filter(t => (!f.stream || t.ready) && (!f.short || (t.mins && t.mins < 100))) }; };
+// The subscriptions they can say they have: every one with a fair number of titles, most titles first. Ten show until they ask for more.
+let shops, allShops = false;
+const services = () => {
+  if (!shops) { const n = {}; TITLES.forEach(t => t.stream.forEach(s => n[s] = (n[s] || 0) + 1)); shops = Object.keys(n).filter(s => n[s] >= 20 && Sync.shop.test(s)).sort((a, b) => n[b] - n[a]); }
+  const all = [...shops, ...S.services.filter(s => !shops.includes(s))], list = all.filter((s, i) => allShops || i < 10 || S.services.includes(s)); return { list, more: all.length - list.length };
+};
+// The quickest way to start it: a service they have, or a free one, with a link to the title's own page.
+// An add-on's link opens the service it's sold through, so that one has to be theirs too.
+const watchNow = t => { for (const [k, l] of t.ways || []) if (k === 'Stream' || k === 'Free') { const o = l.find(o => o.link && (!o.via || S.services.includes(o.via)) && (o.mine || k === 'Free')); if (o) return o; } };
 // Ask waits a few seconds for the model the first time, then answers with key words. An answer on screen isn't swapped for another.
 let asking = {}; const WAIT = 4000;
 const askAgain = () => { asking = {}; Ask.load(); };
@@ -227,6 +236,8 @@ const ACT = {
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
   look: v => { S.look = { ...S.look, [who()]: v }; save(); draw(); },
   wl: v => { S.wl = { ...S.wl, [v]: !S.wl[v] }; save(); draw(); },
+  service: v => { S.services = S.services.includes(v) ? S.services.filter(x => x !== v) : [...S.services, v]; Catalogue.mine = S.services; save(); draw(); },
+  shops: () => { allShops = true; draw(); },
   spin: (v, b) => Motion.spin(b.closest('main,.w-win') || root, e => { const b = e.matches('[data-act^="open:"]') ? e : $('[data-act^="open:"]', e); go('title', b.dataset.act.slice(5), b); }),
   find: async () => { S.ask = S.asked = ''; await go('ask'); const i = $$('[data-ask]', root).find(e => e.offsetWidth && e.closest('main,.w-win')) || $$('[data-ask]', root).find(e => e.offsetWidth); if (i) i.focus(); },
   tvplay: (v, b) => Trailer.play(b), tvsound: (v, b) => Trailer.sound(b), tvfull: (v, b) => Trailer.full(b),
@@ -253,14 +264,22 @@ const ACT = {
   usecode: async () => { if (await Sync.useCode(codeText)) { codeText = ''; draw(); } }, unlink: v => { if (twice('unlink' + v)) Sync.unlink(v); }, deleteme: () => { if (twice('delete')) { draw(); Sync.remove(); } },
   reset: () => {
     if (Sync.on && !twice('reset')) return; // it would clear both people's devices
-    const o = S; S = Object.assign(blank(), { real: true, names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; rebuild(); }); },
+    const o = S; S = Object.assign(blank(), { real: true, names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); Catalogue.mine = []; rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; Catalogue.mine = S.services; rebuild(); }); },
   undo: () => { if (undo) { undo(); undo = null; save(); draw(); $('#toast').className = ''; } },
 };
 // TMDB asks for this exact notice and its logo, and for JustWatch to be named beside where-to-watch listings.
-const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', watch: 'Where-to-watch listings come from JustWatch, for Australia.', get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
+// The links come from a second source, which asks for its full name and a link to it wherever they are shown.
+const SOURCE = '<a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Streaming Availability API by Movie of the Night</a>';
+const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', get watch() { return `Where-to-watch listings come from JustWatch, for Australia.${Catalogue.meta.links ? ` Links and some listings are provided by ${SOURCE}.` : ''}`; }, get listing() { return `Listings for Australia, from JustWatch${Catalogue.meta.links ? ` and ${SOURCE}` : ''}.`; }, get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
 const isSaved = t => S.saved.includes(t.id);
 const api = {
-  isSaved, watchlist, look, trailer: (t, words) => Trailer.html(t, words), get justLogged() { return justLogged; }, get origin() { return origin; },
+  isSaved, watchlist, services, watchNow, look, has: n => S.services.includes(n), get readyText() { return S.services.length ? 'On your services' : 'Streaming now'; },
+  // The same options as one list, so a shop that rents and sells it appears once.
+  shopsFor: t => { const rows = []; (t.ways || []).forEach(([k, l]) => (l.length ? l : [{ name: 'Available', link: '' }]).forEach(o => { const r = rows.find(r => r.name === o.name && r.link === o.link); if (r) r.kinds.push(k.toLowerCase()); else rows.push({ ...o, kinds: [k] }); })); return rows.map(r => ({ ...r, kind: r.kinds.length > 2 ? `${r.kinds.slice(0, -1).join(', ')} or ${r.kinds.at(-1)}` : r.kinds.join(' or ') })); },
+  // One way to watch, as a link to the title's own page when there is one.
+  option: (o, inside = '') => o.link ? `<a href="${esc(o.link)}" target="_blank" rel="noopener noreferrer">${esc(o.name)}${o.via ? ` <small>through ${esc(o.via)}</small>` : ''}${inside}</a>` : `<span>${esc(o.name)}</span>`,
+  tmdbText: t => { const l = (t.ways || []).flatMap(w => w[1]), n = l.filter(o => o.link).length; return n && n === l.length ? 'See the listing on TMDB' : n ? 'Find the others on TMDB' : 'See the options on TMDB'; },
+  trailer: (t, words) => Trailer.html(t, words), get justLogged() { return justLogged; }, get origin() { return origin; },
   // The one-tap watchlist button that sits on a poster.
   add: (t, on = 'check', off = 'plus') => `<button class="add" data-act="save:${t.id}" data-fk="ad${t.id}" aria-pressed="${isSaved(t)}" aria-label="${isSaved(t) ? 'Take' : 'Put'} ${esc(t.title)} ${isSaved(t) ? 'off' : 'on'} your watchlist">${icon(isSaved(t) ? on : off, 2.4)}</button>`,
   get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
@@ -273,14 +292,14 @@ window.App = {
     root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen();
     const boot = $('#boot'), slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250);
     try { await Catalogue.load(); } catch { clearTimeout(slow); boot.className = ''; root.innerHTML = '<main class="no-load"><h1>The catalogue didn\'t load</h1><p>Check your connection, then try again.</p><button onclick="location.reload()">Try again</button></main>'; return; }
-    S = fromSample(S); const used = [S.title, S.draft?.title, ...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)];
+    S = fromSample(S); Catalogue.mine = S.services; const used = [S.title, S.draft?.title, ...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)];
     const extra = Catalogue.extra; if (used.some(id => id && !Catalogue.get(id))) await extra(); else setTimeout(extra, 1500);
     if ((S.route === 'log' && !S.draft) || (S.route === 'title' && get(S.title)?.gone !== undefined)) S.route = 'home';
     save(); rebuild(); Catalogue.onchange(() => draw()); if (S.route === 'title') await ready(get(S.title));
     clearTimeout(slow); draw(); Taste.warm();
     Sync.start({
-      read: () => ({ names: S.names, quick: S.quick, diary: S.diary, saved: S.saved, hidden: S.hidden }), toast,
-      write(x) { Object.assign(S, x, { sample: x.diary.some(e => e.id[0] === 's') }); setNames(); rebuild(); save(); Taste.warm(); if ([...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)].some(id => !Catalogue.get(id))) extra().then(() => { rebuild(); Sync.redraw(); }); },
+      read: () => ({ names: S.names, quick: S.quick, diary: S.diary, saved: S.saved, hidden: S.hidden, services: S.services }), toast,
+      write(x) { Object.assign(S, x, { sample: x.diary.some(e => e.id[0] === 's') }); Catalogue.mine = S.services; setNames(); rebuild(); save(); Taste.warm(); if ([...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)].some(id => !Catalogue.get(id))) extra().then(() => { rebuild(); Sync.redraw(); }); },
       draw(changed) { if (S.route !== 'log' && (changed || S.route === 'settings' || S.route === 'who')) draw(); },
       offer() { if (S.route === 'who') go('settings'); else if (S.route === 'settings') { scrollTo(0, 0); $$('[data-keep]', root).forEach(e => e.scrollTop = 0); } }, // the offer is at the top
     });

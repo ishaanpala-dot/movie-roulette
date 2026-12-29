@@ -1,7 +1,7 @@
 // Sign-in, linked accounts, and keeping every device in step through one Firestore record per profile.
 // Each Google account starts its own profile (homes/<its id>). A one-time code lets another account open the same one.
 // The config below is meant to be public. firestore.rules is what keeps the data private.
-// Shared: names, quick-start ratings, diary, saved and hidden titles. Theme, detail and the rest stay on each device.
+// Shared: names, quick-start ratings, diary, saved and hidden titles, and the streaming services they have. Theme, detail and the rest stay on each device.
 window.Sync = (() => {
 const CONFIG = { apiKey: 'AIzaSyC8ExC0_i6jEUA6ikQBLjg-vOqdX4o3qXI', authDomain: 'movie-roulette-database.firebaseapp.com', projectId: 'movie-roulette-database', storageBucket: 'movie-roulette-database.firebasestorage.app', messagingSenderId: '30544853489', appId: '1:30544853489:web:93eb606965276663e76c50' };
 const SDK = 'https://www.gstatic.com/firebasejs/13.5.1/firebase-';
@@ -21,18 +21,18 @@ const flat = (s, was = {}) => {
   ['p1', 'p2'].forEach(p => { if (s.names[p]) o[`names/${p}`] = s.names[p]; Object.entries(s.quick[p]).forEach(([id, v]) => o[`quick/${p}/${id}`] = v); });
   s.diary.forEach(e => o[`diary/${e.id}`] = JSON.stringify(e));
   s.saved.forEach((id, i) => o[`saved/${id}`] = was[`saved/${id}`] ?? now - i); // when it was saved, which keeps the order
-  s.hidden.forEach(id => o[`hidden/${id}`] = was[`hidden/${id}`] ?? 1);
+  s.hidden.forEach(id => o[`hidden/${id}`] = was[`hidden/${id}`] ?? 1); (s.services || []).forEach(n => o[`services/${n}`] = 1);
   return o;
 };
 const unflat = (o, now) => {
-  const s = { names: {}, quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [] };
+  const s = { names: {}, quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], services: [] };
   ['p1', 'p2'].forEach(p => Object.keys(now.quick[p]).forEach(id => { const k = `quick/${p}/${id}`; if (k in o) s.quick[p][id] = o[k]; })); // keep the order rated in, for undo
   Object.entries(o).forEach(([k, v]) => { const [kind, a, b] = k.split('/'); if (kind === 'names') s.names[a] = v; else if (kind === 'quick') s.quick[a][b] = v; else if (kind === 'diary') { try { s.diary.push(JSON.parse(v)); } catch {} } else if (s[kind]) s[kind].push(a); });
   s.diary.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)); s.saved.sort((a, b) => o[`saved/${b}`] - o[`saved/${a}`]);
   return s;
 };
 // Linked accounts can write to the profile, so anything that isn't exactly what the app would have saved is ignored.
-const TITLE = /^[mt]\d+$/, WHO = ['p1', 'p2', 'both'], num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
+const TITLE = /^[mt]\d+$/, SHOP = /^[A-Za-z0-9][\w +'.!-]{0,39}$/, WHO = ['p1', 'p2', 'both'], num = (v, a, b) => typeof v === 'number' && v >= a && v <= b;
 const entryOk = (id, v) => { try {
   const e = JSON.parse(v), keys = Object.keys(e.ratings);
   return /^d\d+$/.test(id) && e.id === id && TITLE.test(e.title) && WHO.includes(e.who) && /^\d{4}-\d\d-\d\d$/.test(e.date) && num(e.season || 0, 0, 999) && [e.moodBefore, e.moodAfter].every(m => !m || Object.hasOwn(MOODS, m))
@@ -41,9 +41,10 @@ const entryOk = (id, v) => { try {
 const good = (path, v) => { const [kind, a, b, more] = path.split('/'); if (more !== undefined) return false;
   if (kind === 'names') return (a === 'p1' || a === 'p2') && b === undefined && typeof v === 'string' && v.length <= 40;
   if (kind === 'quick') return (a === 'p1' || a === 'p2') && TITLE.test(b) && (v === null || num(v, 0, 1));
+  if (kind === 'services') return b === undefined && SHOP.test(a) && v === 1;
   return b === undefined && (kind === 'diary' ? entryOk(a, v) : TITLE.test(a) && typeof v === 'number');
 };
-const fromDoc = d => { const o = {}, walk = (x, path) => Object.entries(x).forEach(([k, v]) => { if (v && typeof v === 'object') walk(v, `${path}${k}/`); else if (good(path + k, v)) o[path + k] = v; }); ['names', 'quick', 'diary', 'saved', 'hidden'].forEach(k => d[k] && walk(d[k], k + '/')); return o; };
+const fromDoc = d => { const o = {}, walk = (x, path) => Object.entries(x).forEach(([k, v]) => { if (v && typeof v === 'object') walk(v, `${path}${k}/`); else if (good(path + k, v)) o[path + k] = v; }); ['names', 'quick', 'diary', 'saved', 'hidden', 'services'].forEach(k => d[k] && walk(d[k], k + '/')); return o; };
 const GONE = Symbol('gone');
 const diff = (a, b) => { const d = {}; for (const k in b) if (a[k] !== b[k]) d[k] = b[k]; for (const k in a) if (!(k in b)) d[k] = GONE; return d; };
 const apply = (o, d) => { const r = { ...o }; Object.entries(d).forEach(([k, v]) => v === GONE ? delete r[k] : r[k] = v); return r; };
@@ -111,7 +112,7 @@ function detach() {
   closeAll(); user = null;
   if (leaving) { // signed out on purpose: take the shared data off this device and bring back what was here before
     leaving = false; const mine = kept(MINE); base = null; [BASE, MINE, OFFER].forEach(k => keep(k, null)); state = 'out'; problem = '';
-    host.write(mine || { names: {}, quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [] }); host.draw(true); return;
+    host.write({ names: {}, quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], services: [], ...mine }); host.draw(true); return;
   }
   const next = base ? 'again' : 'out', same = next === state && !problem; state = next; if (!same) host.draw();
 }
@@ -121,8 +122,8 @@ const missing = () => { const m = kept(OFFER); return m && view ? Object.fromEnt
 const count = (m, re) => Object.keys(m).filter(k => re.test(k)).length;
 const takeNames = () => { const names = Object.entries(missing()).filter(([k]) => k.startsWith('names/')); if (names.length) take(Object.fromEntries(names)); }; // only fills in names the account doesn't have yet
 const offer = () => {
-  const m = missing(), r = count(m, /^quick/), d = count(m, /^diary/), s = count(m, /^saved/), h = count(m, /^hidden/), n = (x, one, many) => x ? `${x} ${x === 1 ? one : many}` : '';
-  const parts = [n(d, 'diary entry', 'diary entries'), n(r, 'quick rating', 'quick ratings'), n(s, 'watchlist title', 'watchlist titles'), n(h, 'hidden title', 'hidden titles')].filter(Boolean);
+  const m = missing(), r = count(m, /^quick/), d = count(m, /^diary/), s = count(m, /^saved/), h = count(m, /^hidden/), v = count(m, /^services/), n = (x, one, many) => x ? `${x} ${x === 1 ? one : many}` : '';
+  const parts = [n(d, 'diary entry', 'diary entries'), n(r, 'quick rating', 'quick ratings'), n(s, 'watchlist title', 'watchlist titles'), n(h, 'hidden title', 'hidden titles'), n(v, 'streaming service', 'streaming services')].filter(Boolean);
   return parts.length ? parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] : '';
 };
 const google = () => { const g = new fb.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return g; };
@@ -132,6 +133,7 @@ const take = m => { const next = { ...view, ...m }; host.write(unflat(next, host
 
 addEventListener('pagehide', () => flush()); addEventListener('online', () => { if (base && !fb) load().catch(() => {}); });
 return {
+  shop: SHOP,
   start(h) { host = h; if (base) { state = 'loading'; load().catch(() => { state = 'offline'; host.draw(); }); } },
   // Fetched before the button is pressed, because browsers block a sign-in window that opens too long after the tap.
   prepare() { if (state === 'out' || state === 'again') load().catch(() => {}); },

@@ -1,11 +1,12 @@
 name: Publish site
 # Every push to main publishes the site with the catalogue from the last run.
-# Once a week, or when started by hand, the catalogue is collected again from TMDB.
+# Once a week, or when started by hand, the catalogue is collected again.
 on:
   push:
     branches: [main]
   schedule:
     - cron: '17 16 * * 3' # early Thursday morning in Australia
+    - cron: '17 16 * * 0' # only publishes again, because GitHub drops saved files that go unused for a week
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,10 +27,16 @@ jobs:
             work/remembered.json
           key: catalogue-${{ github.run_id }}
           restore-keys: catalogue-
+      - name: Bring back the links found so far
+        uses: actions/cache/restore@v6
+        with:
+          path: work/links.json
+          key: links-${{ github.run_id }}
+          restore-keys: links-
       - name: Decide whether to collect again
         id: plan
         run: |
-          if [ "${{ github.event_name }}" != push ] || [ ! -f data/meta.json ]; then echo "collect=yes" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" != push -a "${{ github.event.schedule }}" != '17 16 * * 0' ] || [ ! -f data/meta.json ]; then echo "collect=yes" >> "$GITHUB_OUTPUT"; fi
       - if: steps.plan.outputs.collect
         uses: actions/setup-node@v7
         with: { node-version: 24 }
@@ -40,6 +47,18 @@ jobs:
         run: node catalogue/fetch.mjs work
         env:
           TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
+      - name: Collect links to each streaming service
+        if: steps.plan.outputs.collect
+        continue-on-error: true
+        run: node catalogue/links.mjs work
+        env:
+          STREAMING_KEY: ${{ secrets.STREAMING_KEY }}
+      - name: Keep the links even if a later step fails
+        if: steps.plan.outputs.collect && hashFiles('work/links.json') != ''
+        uses: actions/cache/save@v6
+        with:
+          path: work/links.json
+          key: links-${{ github.run_id }}
       - name: Build the catalogue files
         if: steps.plan.outputs.collect
         run: node catalogue/build.mjs work data
