@@ -110,17 +110,32 @@ const search = q => {
 };
 // The watchlist, newest first, with its two filters.
 const watchlist = () => { const all = S.saved.map(get).filter(t => t && !t.gone), f = S.wl; return { all, items: all.filter(t => (!f.stream || t.stream.length || t.free.length) && (!f.short || (t.mins && t.mins < 100))) }; };
+// Ask waits a few seconds for the model the first time, then answers with key words. An answer on screen isn't swapped for another.
+let asking = {}; const WAIT = 4000;
+const askAgain = () => { asking = {}; Ask.load(); };
+Ask.onchange(() => { if (!Ask.ready) asking.until = 0; if (asking.q && !asking.deep && S.asked) draw('ask'); });
+// "Something like Paddington" starts from that title.
+const likeTitle = q => { const m = !/\b(i|we|you|would|don't|i'd|we'd)\s+like\b/i.test(q) && q.match(/\b(?:like|similar to)\s+(.+)$/i); if (!m) return null; const n = m[1].replace(/[,.;]?\s+(but|and|only|except|with|without)\b.*$/i, ''), w = plainText(n); return search(n).find(t => t.plain === w && t.at != null) || null; };
+const LOOSE = ['Family', 'Sci-fi', 'Music', 'Sport', 'Crime', 'Western', 'Christmas']; // in a described story, "family" or "space" is part of the story, not a genre
 function ask() {
-  const q = S.asked.trim(); if (!q) return null;
+  Ask.load(); const q = S.asked.trim(); if (!q) return null;
+  if (asking.q !== q) { asking = { q, deep: Ask.ready, until: Ask.loading ? Date.now() + WAIT : 0 }; if (asking.until) setTimeout(() => { if (asking.q === S.asked.trim() && !asking.deep) draw('ask'); }, WAIT + 30); }
+  if (!asking.deep && Ask.ready && Date.now() < asking.until) asking.deep = true;
   const r = readMood(q), byName = search(q).slice(0, 5);
-  let list = fresh();
-  if (r.genres.length) list = list.filter(t => r.genres.some(g => t.genres.includes(g)));
+  if (!asking.deep && Date.now() < asking.until) return { byName, tags: [], picks: [], known: true, waiting: true };
+  const near = asking.deep ? likeTitle(q) : null, extra = asking.deep && r.tones.length ? Ask.count(r.bare) : 9, m = asking.deep ? Ask.read(r.left, near, extra < 4 ? r.bare : r.left) : null;
+  if (m && !near && extra < 4) m.feel = extra ? Math.max(m.feel, .65) : 1; // a few words that name a mood are a mood, with whatever is left as the subject
+  const tale = m && m.clear && m.feel < .5;
+  const v = !m || !m.feel ? r.v : m.v.map((x, i) => x * m.feel * (r.v ? .5 : 1) + (r.v ? r.v[i] : 0)), genres = tale ? r.genres.filter(g => !LOOSE.includes(g)) : r.genres;
+  let list = fresh(); if (m) list = list.filter(t => t.at != null && t !== near && !m.avoid(t.at));
+  if (genres.length) list = list.filter(t => genres.some(g => t.genres.includes(g)));
   if (r.langs.length) list = list.filter(t => r.langs.includes(t.lang) || (r.malaysian && t.malaysian));
   if (r.max) list = list.filter(t => t.mins && t.mins <= r.max);
   if (r.type) list = list.filter(t => t.type === r.type);
   const n = 1 + Math.round(S.detail / 100 * 11);
-  const known = r.v || r.tags.length; list = list.filter(t => t.known > .1 || t.lang === 'Malay' || t.malaysian);
-  return { byName, tags: r.tags, picks: known ? rank(list, r.v).map(x => ({ ...x, n: x.n + .25 * (x.s.fit - x.s.like) + x.t.known * .06 })).sort((a, b) => b.n - a.n).slice(0, n).map(x => ({ t: x.t, why: reason(x.t, x.s, r.v) })) : [], known };
+  const known = !!(r.tags.length || (m ? m.clear : r.v)), tags = !m ? r.tags : tale ? [near ? `titles like ${near.title}` : 'a story like that', ...r.limits] : [...(r.tones.length || m.feel < .25 ? r.tones : [m.label]), ...r.kinds, ...r.limits]; list = list.filter(t => t.known > .1 || t.lang === 'Malay' || t.malaysian);
+  const why = x => { if (!tale) return reason(x.t, x.s, v); if (near) return `Close to ${near.title}`; const w = m.why(x.t).slice(0, 3).map(y => `“${y}”`); return w.length ? `Mentions ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0]}` : 'Close to what you described'; };
+  return { byName, tags: known ? tags : [], picks: known ? rank(list, v).map(x => ({ ...x, n: x.n + .25 * (x.s.fit - x.s.like) + x.t.known * .06 + (m ? (1 - m.feel) * (near && r.v ? 1 : 2) * m.story[x.t.at] + daily(x.t, q.length * 31 + q.charCodeAt(q.length >> 1)) : 0) })).sort((a, b) => b.n - a.n).slice(0, n).map(x => ({ t: x.t, why: why(x) })) : [], known };
 }
 function random() {
   // Truly random, but better known and better liked titles come up more often.
@@ -208,7 +223,7 @@ const ACT = {
   mood: v => { S.mood = S.mood === v ? '' : v; save(); draw(); },
   type: v => { S.type = v; save(); draw(); },
   reroll: () => { S.seed = (S.seed * 31 + 17) % 99991; save(); if (THEMES[S.theme].reroll) THEMES[S.theme].reroll(root, api, () => draw('reroll')); else draw('reroll'); },
-  say: v => { S.ask = S.asked = v; save(); draw('ask'); },
+  say: v => { askAgain(); S.ask = S.asked = v; save(); draw('ask'); },
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
   look: v => { S.look = { ...S.look, [who()]: v }; save(); draw(); },
   wl: v => { S.wl = { ...S.wl, [v]: !S.wl[v] }; save(); draw(); },
@@ -274,7 +289,8 @@ window.App = {
 };
 function listen() {
     document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
-    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { S.asked = S.ask; save(); draw('ask'); } });
+    document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.ask != null) Ask.load(); }); // ready by the time they've finished typing
+    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { askAgain(); S.asked = S.ask; save(); draw('ask'); } });
     document.addEventListener('input', e => {
       const t = e.target; if (t.type === 'range') paintRange(t);
       if (t.dataset.ask != null) { S.ask = t.value; save(); }

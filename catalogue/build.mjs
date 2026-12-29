@@ -2,7 +2,7 @@
 // Usage: node catalogue/build.mjs <folder with raw.jsonl> <output folder>
 import fs from 'node:fs'; import path from 'node:path'; import crypto from 'node:crypto';
 import sharp from 'sharp';
-import * as T from './tone.mjs';
+import * as T from './tone.mjs'; import { askFiles } from './ask.mjs';
 const [, , work, out] = process.argv, year = new Date().getFullYear();
 const raw = fs.readFileSync(`${work}/raw.jsonl`, 'utf8').trim().split('\n').map(l => JSON.parse(l));
 
@@ -85,7 +85,9 @@ write('search.json', rest.map(row));
 const about = Array.from({ length: 256 }, () => ({}));
 list.forEach(t => { about[+t.id.slice(1) % 256][t.id] = [brief(t.overview.trim()), brief(t.overview.trim()) === t.overview.trim() ? '' : t.overview.trim(), trailer(t.videos), t.by.slice(0, 2), t.cast.slice(0, 5), t.backdrop ? t.backdrop.slice(1).replace(/\.jpg$/, '') : '', t.w[2].map(shop), t.w[3].map(shop), t.original !== t.title ? t.original : '']; });
 about.forEach((d, k) => write(`about/${k}.json`, d));
-write('meta.json', { built: new Date().toISOString().slice(0, 10), count: main.length, search: rest.length, parts, genres, langs, shops });
+// If the model can't be fetched, the site still publishes and Ask matches key words.
+const ask = await askFiles(main, out).catch(e => { console.log('::warning::No Ask files this time:', e.message); });
+write('meta.json', { ask, built: new Date().toISOString().slice(0, 10), count: main.length, search: rest.length, parts, genres, langs, shops });
 
 const tally = (l, f) => Object.entries(l.reduce((o, t) => { const k = f(t); o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 16).map(x => x.join(' ')).join(', ');
 console.log(`${main.length} main titles, ${rest.length} more by search`); console.log('Types', tally(main, t => t.type)); console.log('Languages', tally(main, t => t.language)); console.log('Decades', tally(main, t => Math.floor(t.year / 5) * 5));
