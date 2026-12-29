@@ -23,6 +23,10 @@ class Title {
   get trailer() { return this.get(2, ''); }
   get by() { return this.get(3, []); }
   get cast() { return this.get(4, []); }
+  get wide() { return this.get(5, ''); }
+  // Every way to watch it in Australia, by name.
+  get ways() { const pay = (n, k, label) => { const l = this.get(k, []).map(i => M.shops[i]).filter(Boolean); return l.length ? [label, l] : this.a || !(this.pay & n) ? null : [label, []]; }; return [this.stream.length && ['Stream', this.stream], this.free.length && ['Free', this.free], pay(1, 6, 'Rent'), pay(2, 7, 'Buy')].filter(Boolean); }
+  get page() { return `https://www.themoviedb.org/${this.type}/${this.id.slice(1)}/watch?locale=AU`; }
   get where() {
     if (this.stream.length) return list(this.stream); if (this.free.length) return `Free on ${list(this.free)}`;
     return this.pay ? ['', 'Rent', 'Buy', 'Rent or buy'][this.pay] : this.recent ? 'Not streaming yet' : 'No listing right now';

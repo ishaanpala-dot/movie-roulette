@@ -122,7 +122,7 @@ const count = (m, re) => Object.keys(m).filter(k => re.test(k)).length;
 const takeNames = () => { const names = Object.entries(missing()).filter(([k]) => k.startsWith('names/')); if (names.length) take(Object.fromEntries(names)); }; // only fills in names the account doesn't have yet
 const offer = () => {
   const m = missing(), r = count(m, /^quick/), d = count(m, /^diary/), s = count(m, /^saved/), h = count(m, /^hidden/), n = (x, one, many) => x ? `${x} ${x === 1 ? one : many}` : '';
-  const parts = [n(d, 'diary entry', 'diary entries'), n(r, 'quick rating', 'quick ratings'), n(s, 'saved title', 'saved titles'), n(h, 'hidden title', 'hidden titles')].filter(Boolean);
+  const parts = [n(d, 'diary entry', 'diary entries'), n(r, 'quick rating', 'quick ratings'), n(s, 'watchlist title', 'watchlist titles'), n(h, 'hidden title', 'hidden titles')].filter(Boolean);
   return parts.length ? parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] : '';
 };
 const google = () => { const g = new fb.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return g; };

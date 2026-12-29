@@ -1,7 +1,7 @@
 // App state and shared logic. Themes ask this for data and draw everything themselves.
 {
 const KEY = 'picker.v1';
-const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false });
+const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false, look: {}, wl: { stream: false, short: false } });
 // The first draft used other ids for the two people. Anything saved under those moves to p1 and p2, in the same order.
 const convert = o => {
   const old = Object.keys(o.quick || {}).filter(k => k !== 'p1' && k !== 'p2'); if (old.length !== 2) return o;
@@ -63,7 +63,7 @@ function home() {
   if (homeKept.key !== key) homeKept = { key, ...rowsFor() };
   // Saving something adds it to the saved row without rearranging the rest of the page.
   const { hero, wild } = homeKept, rows = [...homeKept.rows], saved = S.saved.map(get).filter(t => t && !t.gone && !seen(t));
-  if (saved.length) rows.splice(1, 0, { id: 'saved', title: 'Saved for later', items: saved.slice(0, 14) });
+  if (saved.length) rows.splice(1, 0, { id: 'saved', title: 'Your watchlist', items: saved.slice(0, 14) });
   const n = S.detail < 8 ? 0 : Math.max(1, Math.round(S.detail / 100 * rows.length));
   return { hero, rows: rows.slice(0, n), wild };
 }
@@ -108,6 +108,8 @@ const search = q => {
   const w = plainText(q); if (w.length < 2) return [];
   return [...TITLES, ...EXTRA].map(t => { const n = t.plain ||= plainText(t.title); return [n === w ? 3 : n.startsWith(w + ' ') ? 2 : ` ${n}`.includes(' ' + w) && w.length > 2 ? 1 : 0, t]; }).filter(x => x[0]).sort((a, b) => b[0] - a[0] || b[1].known - a[1].known).map(x => x[1]);
 };
+// The watchlist, newest first, with its two filters.
+const watchlist = () => { const all = S.saved.map(get).filter(t => t && !t.gone), f = S.wl; return { all, items: all.filter(t => (!f.stream || t.stream.length || t.free.length) && (!f.short || (t.mins && t.mins < 100))) }; };
 function ask() {
   const q = S.asked.trim(); if (!q) return null;
   const r = readMood(q), byName = search(q).slice(0, 5);
@@ -137,36 +139,55 @@ let simKept = {};
 const similar = t => { const k = `${t.id}|${version}|${who()}|${S.hidden.length}`; if (simKept.k !== k) simKept = { k, l: near(t, fresh().filter(x => x.known > .12)).slice(0, 10) }; return simKept.l; };
 
 // Drawing
-let from = '';
+let from = '', shared = '', land = 0, justLogged = '';
+// Light, dark or whatever the device uses. Each viewer has their own choice, kept on this device.
+const night = matchMedia('(prefers-color-scheme: dark)');
+const look = () => S.look[who()] || 'auto';
+const applyLook = () => { const d = document.documentElement.dataset, l = look(); if (l === 'auto') delete d.theme; else d.theme = l; d.shade = l === 'auto' ? night.matches ? 'dark' : 'light' : l; };
+night.addEventListener('change', () => applyLook());
 function draw(kindOfChange = '') {
+  applyLook(); if (kindOfChange === 'route') Motion.cancel();
   const th = THEMES[S.theme], keep = {}, act = document.activeElement, fk = act && act.dataset ? act.dataset.fk : '', sel = fk && 'selectionStart' in act ? act.selectionStart : null;
   $$('[data-keep]', root).forEach(e => keep[e.dataset.keep] = [e.scrollLeft, e.scrollTop]);
   const sameRoute = kindOfChange !== 'route';
   const paint = () => {
-    const had = new Map(); $$('img', root).forEach(i => { if (i.complete && i.naturalWidth) had.set(i.className + (i.srcset || i.src), i); });
-    root.innerHTML = th.view(api); root.dataset.route = S.route;
-    $$('img', root).forEach(i => { const k = i.className + (i.srcset || i.src), o = had.get(k); if (o) { had.delete(k); i.replaceWith(o); } }); // posters already on screen stay put instead of flickering
+    if (sameRoute || th.ownScroll) Motion.update(root, th.view(api));
+    else {
+      const had = new Map(); $$('img', root).forEach(i => { if (i.complete && i.naturalWidth) had.set(i.className + (i.srcset || i.src), i); });
+      root.innerHTML = th.view(api);
+      $$('img', root).forEach(i => { const k = i.className + (i.srcset || i.src), o = had.get(k); if (o) { had.delete(k); i.replaceWith(o); } }); // posters already loaded don't flicker
+    }
+    root.dataset.route = S.route; if (kindOfChange === 'reroll') root.offsetWidth; // so the deal can play again
     $$('[data-keep]', root).forEach(e => { const k = keep[e.dataset.keep]; if (k && (sameRoute || e.dataset.sticky)) { e.scrollLeft = k[0]; e.scrollTop = k[1]; } });
     if (th.after) th.after(root, api, kindOfChange);
     if (fk) { const f = $(`[data-fk="${CSS.escape(fk)}"]`, root); if (f && (sameRoute || f.matches('input'))) { f.focus({ preventScroll: true }); if (sel != null && f.setSelectionRange) try { f.setSelectionRange(sel, sel); } catch {} } }
-    $$('input[type=range]', root).forEach(paintRange);
+    $$('input[type=range]', root).forEach(paintRange); Trailer.attach(root);
+    if (!sameRoute && !th.ownScroll) scrollTo(0, land);
+    if (!sameRoute && twin) { // the poster that was tapped becomes the one on the title page, and the other way round
+      const c = S.route === 'title' ? $('[data-hero] .cover', root) : $$(`[data-act="open:${shared}"]`, root).map(b => Motion.coverNear(b, root)).find(Motion.onScreen);
+      if (Motion.onScreen(c)) { c.style.viewTransitionName = 'poster'; twin = c; document.documentElement.dataset.nav = 'zoom'; } else twin = null;
+    }
   };
+  let twin = null;
+  if (kindOfChange === 'route' && shared && th.transitions && !calm()) { const c = from === 'out' ? $('[data-hero] .cover', root) : origin && Motion.coverNear(origin, root); if (Motion.onScreen(c)) { c.style.viewTransitionName = 'poster'; twin = c; } }
   document.documentElement.dataset.nav = kindOfChange === 'route' ? from : '';
-  if (kindOfChange === 'route' && th.transitions && document.startViewTransition && !calm()) { const v = document.startViewTransition(paint); v.ready.catch(() => {}); v.finished.catch(() => {}); } else paint();
+  let done = null; // settles once the new page is in place
+  if (kindOfChange === 'route' && th.transitions && document.startViewTransition && !calm()) { const v = document.startViewTransition(paint); done = v.updateCallbackDone.catch(() => {}); v.ready.catch(() => {}); v.finished.catch(() => {}).then(() => { if (twin) twin.style.viewTransitionName = ''; }); } else paint();
+  if (kindOfChange === 'route') { if (done) done.then(() => shared = ''); else shared = ''; }
+  return done;
 }
 const paintRange = e => e.style.setProperty('--v', ((e.value - e.min) / (e.max - e.min) * 100) + '%');
 // Give a title's details a moment to arrive, so the page doesn't jump once it's open.
 const ready = t => t && !t.gone && !t.a ? Promise.race([Catalogue.more(t), new Promise(r => setTimeout(r, 350))]) : null;
-let trip = 0;
-async function go(route, title) {
+let trip = 0, origin = null; // origin: the button that was tapped to open a title
+async function go(route, title, el) {
   if (route === 'settings' || route === 'who') Sync.prepare();
   const mine = ++trip;
   const want = route === 'title' ? get(title || S.title) : route === 'home' ? home().hero : null, wait = ready(want); if (wait) { await wait; if (mine !== trip) return; }
-  if (route !== S.route || (title && title !== S.title)) { past.push([S.route, S.title]); if (past.length > 30) past.shift(); }
-  from = ['title', 'log', 'quick', 'themes'].includes(route) ? 'in' : 'tab'; S.route = route; if (title) S.title = title; save(); draw('route');
-  if (!THEMES[S.theme].ownScroll) scrollTo(0, 0);
+  if (route !== S.route || (title && title !== S.title)) { past.push([S.route, S.title, scrollY]); if (past.length > 30) past.shift(); }
+  from = ['title', 'log', 'quick', 'themes'].includes(route) ? 'in' : 'tab'; S.route = route; if (title) S.title = title; origin = el && el.isConnected ? el : null; shared = route === 'title' && origin ? S.title : ''; land = 0; save(); await draw('route');
 }
-function back() { trip++; const p = past.pop() || ['home', '']; from = 'out'; S.route = p[0]; if (p[1]) S.title = p[1]; if (S.route === 'log' && !S.draft) S.route = 'home'; save(); draw('route'); if (!THEMES[S.theme].ownScroll) scrollTo(0, 0); }
+function back() { trip++; const p = past.pop() || ['home', '', 0]; from = 'out'; shared = S.route === 'title' && p[0] !== 'title' ? S.title : ''; origin = null; land = p[2] || 0; S.route = p[0]; if (p[1]) S.title = p[1]; if (S.route === 'log' && !S.draft) S.route = 'home'; save(); draw('route'); }
 let undo = null;
 function toast(msg, undoFn) { undo = undoFn || null; let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undoFn ? '<button data-act="undo">Undo</button>' : ''}`; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 5000); }
 async function setTheme(id) {
@@ -174,7 +195,7 @@ async function setTheme(id) {
   if (THEMES[S.theme].leave) THEMES[S.theme].leave();
   b.className = 'boot-' + id + ' on'; b.innerHTML = THEMES[id].boot || '';
   await new Promise(r => setTimeout(r, calm() ? 0 : 380));
-  S.theme = id; save(); document.documentElement.dataset.platform = id; if (S.route === 'who') S.route = 'home'; draw(); scrollTo(0, 0);
+  S.theme = id; root.innerHTML = ''; save(); document.documentElement.dataset.platform = id; if (S.route === 'who') S.route = 'home'; draw(); scrollTo(0, 0);
   setTimeout(() => b.classList.add('off'), calm() ? 0 : 650); setTimeout(() => b.className = '', calm() ? 10 : 1150);
 }
 const newDraft = (t, e) => e ? JSON.parse(JSON.stringify(e)) : { title: t.id, who: who(), season: t.type === 'tv' ? 1 : 0, date: today(), moodBefore: S.mood, moodAfter: '', occasion: '', where: 'Home', ratings: { p1: { like: 60, fit: 60 }, p2: { like: 60, fit: 60 } } };
@@ -182,14 +203,19 @@ const newDraft = (t, e) => e ? JSON.parse(JSON.stringify(e)) : { title: t.id, wh
 let sure = '', codeText = ''; // sure: the button waiting for its second tap
 const twice = k => { if (sure === k) { sure = ''; return true; } sure = k; draw(); setTimeout(() => { if (sure === k) { sure = ''; if (S.route === 'settings') draw(); } }, 5000); return false; };
 const ACT = {
-  go: v => go(v), open: v => go('title', v), back, home: () => go('home'),
+  go: v => go(v), open: (v, b) => go('title', v, b), back, home: () => go('home'),
   viewer: v => { S.viewer = v; S.quickWho = ''; if (S.route === 'who') go('home'); else { save(); draw(); toast(v === 'both' ? 'Picking for both of you' : `Picking for ${NAMES[v]}`); } },
   mood: v => { S.mood = S.mood === v ? '' : v; save(); draw(); },
   type: v => { S.type = v; save(); draw(); },
   reroll: () => { S.seed = (S.seed * 31 + 17) % 99991; save(); if (THEMES[S.theme].reroll) THEMES[S.theme].reroll(root, api, () => draw('reroll')); else draw('reroll'); },
   say: v => { S.ask = S.asked = v; save(); draw('ask'); },
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
-  save: v => { const has = S.saved.includes(v), at = S.saved.indexOf(v); S.saved = has ? S.saved.filter(x => x !== v) : [v, ...S.saved]; save(); draw(); toast(has ? 'Removed from Saved' : 'Saved for later', () => { S.saved = S.saved.filter(x => x !== v); if (has) S.saved.splice(at, 0, v); }); },
+  look: v => { S.look = { ...S.look, [who()]: v }; save(); draw(); },
+  wl: v => { S.wl = { ...S.wl, [v]: !S.wl[v] }; save(); draw(); },
+  spin: (v, b) => Motion.spin(b.closest('main,.w-win') || root, e => { const b = e.matches('[data-act^="open:"]') ? e : $('[data-act^="open:"]', e); go('title', b.dataset.act.slice(5), b); }),
+  find: async () => { S.ask = S.asked = ''; await go('ask'); const i = $$('[data-ask]', root).find(e => e.offsetWidth && e.closest('main,.w-win')) || $$('[data-ask]', root).find(e => e.offsetWidth); if (i) i.focus(); },
+  tvplay: (v, b) => Trailer.play(b), tvsound: (v, b) => Trailer.sound(b), tvfull: (v, b) => Trailer.full(b),
+  save: (v, b) => { const has = S.saved.includes(v), at = S.saved.indexOf(v); S.saved = has ? S.saved.filter(x => x !== v) : [v, ...S.saved]; if (!has) Motion.fly(b && Motion.coverNear(b, root), THEMES[S.theme]); save(); draw(); toast(has ? 'Off your watchlist' : 'On your watchlist', () => { S.saved = S.saved.filter(x => x !== v); if (has) S.saved.splice(at, 0, v); }); },
   hide: v => { if (S.hidden.includes(v)) { S.hidden = S.hidden.filter(x => x !== v); save(); draw(); toast('It can be suggested again'); return; } S.hidden.push(v); save(); if (S.route === 'title') back(); else draw(); toast(`${get(v).title} won't be suggested`, () => { S.hidden = S.hidden.filter(x => x !== v); }); },
   log: v => { S.draft = newDraft(get(v)); go('log', v); },
   edit: v => { const e = S.diary.find(x => x.id === v); S.draft = newDraft(null, e); go('log', e.title); },
@@ -197,10 +223,10 @@ const ACT = {
   set: v => { const i = v.indexOf('='), k = v.slice(0, i), x = v.slice(i + 1); S.draft[k] = k === 'season' ? +x : (S.draft[k] === x && !['who'].includes(k) ? '' : x); save(); draw(); },
   done: () => {
     const d = S.draft, ps = d.who === 'both' ? ['p1', 'p2'] : [d.who]; d.ratings = Object.fromEntries(ps.map(p => [p, d.ratings[p] || { like: 60, fit: 60 }]));
-    const edit = !!d.id; if (!edit) d.id = 'd' + Date.now(); S.diary = [d, ...S.diary.filter(x => x.id !== d.id)].sort((a, b) => b.date.localeCompare(a.date)); S.saved = S.saved.filter(x => x !== d.title); S.draft = null; rebuild(); save(); go('diary'); toast(edit ? 'Changes saved' : 'Added to the diary');
+    const edit = !!d.id; if (!edit) d.id = 'd' + Date.now(); S.diary = [d, ...S.diary.filter(x => x.id !== d.id)].sort((a, b) => b.date.localeCompare(a.date)); S.saved = S.saved.filter(x => x !== d.title); S.draft = null; rebuild(); save(); justLogged = d.id; setTimeout(() => justLogged = '', 1600); go('diary'); toast(edit ? 'Changes saved' : 'Added to the diary');
   },
   quickwho: v => { S.quickWho = v; go('quick'); },
-  rate: v => { const q = quick(); if (!q.next) return; const id = q.next.id, p = q.p; S.quick[p][id] = v === 'skip' ? null : +v; rebuild(); save(); draw('rate'); },
+  rate: v => { const q = quick(); if (!q.next) return; const id = q.next.id, p = q.p; Motion.toss($('[data-hero] .cover', root), THEMES[S.theme], v === 'skip' ? null : +v); S.quick[p][id] = v === 'skip' ? null : +v; rebuild(); save(); draw('rate'); },
   unrate: () => { const q = quick(), ks = Object.keys(S.quick[q.p] || {}); if (ks.length) { delete S.quick[q.p][ks[ks.length - 1]]; rebuild(); save(); draw('rate'); } },
   theme: v => setTheme(v),
   sample: () => {
@@ -217,7 +243,11 @@ const ACT = {
 };
 // TMDB asks for this exact notice and its logo, and for JustWatch to be named beside where-to-watch listings.
 const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', watch: 'Where-to-watch listings come from JustWatch, for Australia.', get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
+const isSaved = t => S.saved.includes(t.id);
 const api = {
+  isSaved, watchlist, look, trailer: (t, words) => Trailer.html(t, words), get justLogged() { return justLogged; }, get origin() { return origin; },
+  // The one-tap watchlist button that sits on a poster.
+  add: (t, on = 'check', off = 'plus') => `<button class="add" data-act="save:${t.id}" data-fk="ad${t.id}" aria-pressed="${isSaved(t)}" aria-label="${isSaved(t) ? 'Take' : 'Put'} ${esc(t.title)} ${isSaved(t) ? 'off' : 'on'} your watchlist">${icon(isSaved(t) ? on : off, 2.4)}</button>`,
   get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
   pct: x => Math.round(x * 100), model: () => model,
   list: { mood: Object.entries(MOODS).map(([k, m]) => [k, m.label]), occasion: OCCASIONS.map(x => [x, x]), where: PLACES.map(x => [x, x]) },
