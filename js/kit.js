@@ -86,22 +86,28 @@ const settings = () => { const y = A.sync, s = A.services(), forWho = A.who() ==
     { id: 'credits', title: W.credits, html: `${A.credits.logo}<p>${A.credits.tmdb}</p><p>${A.credits.watch}</p><p>${A.credits.size}.</p>` },
   ]; };
 const signin = () => A.sync.on ? '' : `<div class="k-signin">${link('signin', 'Sign in with Google')}<small>${e(A.sync.problem) || 'One account for both your phones and laptops'}</small></div>`;
-return { W, e, btn, link, pick, range, dl, you, colours, nav, post, tile, quickPage, logBody, panels, wide, still, wild, back, saveBtn, ways, match, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
+// Tonight's rows as sets to step through, with the main pick at the head of the first. `stamp` changes when the picks themselves do.
+const sets = () => { const h = A.home(); return h.rows.length ? h.rows.map((r, i) => ({ r, title: r.title, l: i ? r.items : [h.hero, ...r.items] })) : [{ r: { id: 'one' }, title: 'Tonight', l: [h.hero] }]; };
+const stamp = () => [A.S.mood, A.S.viewer, A.S.seed].join('|');
+// Bring the chosen one into the middle of its own list, without moving the page
+const centre = sel => document.querySelectorAll(sel).forEach(b => { const o = b.querySelector('.on'); if (!o) return; const r = o.getBoundingClientRect(), q = b.getBoundingClientRect(); b.scrollTo({ left: b.scrollLeft + r.left - q.left - (q.width - r.width) / 2, top: b.scrollTop + r.top - q.top - (q.height - r.height) / 2, behavior: A.calm() ? 'auto' : 'smooth' }); });
+return { W, e, sets, stamp, centre, btn, link, pick, range, dl, you, colours, nav, post, tile, quickPage, logBody, panels, wide, still, wild, back, saveBtn, ways, match, fits, facts, source, watch, acts, kinds, spin, list, ask, diary, diaryNone, log, field, quick, settings, signin };
 };
 // For a Home that moves a step at a time. The wheel, the arrow keys and a swipe call x(±1) and y(±1). A page tall enough to scroll keeps the wheel and the up and down keys for scrolling.
 Kit.steps = (id, sel, { x, y, rest = 460 }) => {
   const at = e => { const w = document.documentElement.dataset.platform === id && document.querySelector(sel); return w && (!e || w.contains(e.target)) ? w : null; }, tall = () => document.documentElement.scrollHeight > innerHeight + 4;
   const slides = (e, w) => { for (let p = e; p && p !== w; p = p.parentElement) if (p.scrollWidth > p.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(p).overflowX)) return p; return null; }; // inside something that scrolls sideways by itself
+  const rolls = (e, w) => { for (let p = e; p && p !== w; p = p.parentElement) if (p.scrollHeight > p.clientHeight + 2 && /auto|scroll/.test(getComputedStyle(p).overflowY)) return true; return false; }; // or up and down
   let sum = 0, last = 0, until = 0, fresh = true, from = null;
   document.addEventListener('wheel', e => {
-    if (!at(e) || e.ctrlKey || tall()) return; const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), now = performance.now(); if (side && slides(e.target, at())) return; e.preventDefault();
+    if (!at(e) || e.ctrlKey || tall()) return; const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), now = performance.now(); if (side ? slides(e.target, at()) : rolls(e.target, at())) return; e.preventDefault();
     if (now - last > 160) { sum = 0; fresh = true; } last = now; if (now < until) return; sum += (side ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1); if (Math.abs(sum) < (fresh ? 40 : 240)) return; // the tail of a trackpad flick shouldn't count as another step
     const n = Math.sign(sum); sum = 0; fresh = false; until = now + rest; (side ? x || y : y || x)(n, 'wheel');
   }, { passive: false });
   document.addEventListener('keydown', e => {
     if (!at() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.matches('input,textarea,select')) return; const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key], up = /Up|Down/.test(e.key), go = up ? y : x; if (!n || !go || (up && tall())) return; e.preventDefault(); go(n);
   });
-  document.addEventListener('touchstart', e => { from = at(e) && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY, slides(e.target, at())] : null; if (from?.[2]) from.push(from[2].scrollLeft); }, { passive: true });
-  document.addEventListener('touchend', e => { if (!from || !at(e)) return; const t = e.changedTouches[0], dx = t.clientX - from[0], dy = t.clientY - from[1], s = from[2], keep = s && (Math.abs(s.scrollLeft - from[3]) > 2 || (dx < 0 ? s.scrollLeft < s.scrollWidth - s.clientWidth - 2 : s.scrollLeft > 2)); from = null; // a shelf already at its end lets the swipe through
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return; if (Math.abs(dx) > Math.abs(dy) * 1.4) { if (!keep) (x || y)(dx < 0 ? 1 : -1); } else if (y && !tall() && Math.abs(dy) > Math.abs(dx) * 1.4) y(dy < 0 ? 1 : -1); }, { passive: true });
+  document.addEventListener('touchstart', e => { from = at(e) && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY, slides(e.target, at())] : null; if (from) { from[3] = from[2]?.scrollLeft; from[4] = rolls(e.target, at()); } }, { passive: true });
+  document.addEventListener('touchend', e => { if (!from || !at(e)) return; const t = e.changedTouches[0], dx = t.clientX - from[0], dy = t.clientY - from[1], s = from[2], list = from[4], keep = s && (Math.abs(s.scrollLeft - from[3]) > 2 || (dx < 0 ? s.scrollLeft < s.scrollWidth - s.clientWidth - 2 : s.scrollLeft > 2)); from = null; // a shelf already at its end lets the swipe through
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < 48) return; if (Math.abs(dx) > Math.abs(dy) * 1.4) { if (!keep) (x || y)(dx < 0 ? 1 : -1); } else if (y && !list && !tall() && Math.abs(dy) > Math.abs(dx) * 1.4) y(dy < 0 ? 1 : -1); }, { passive: true });
 };
