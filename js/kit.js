@@ -96,7 +96,7 @@ Kit.steps = (id, sel, { x, y, rest = 460 }) => {
   document.addEventListener('wheel', e => {
     if (!at(e) || e.ctrlKey || tall()) return; const side = Math.abs(e.deltaX) > Math.abs(e.deltaY), now = performance.now(); if (side && slides(e.target, at())) return; e.preventDefault();
     if (now - last > 160) { sum = 0; fresh = true; } last = now; if (now < until) return; sum += (side ? e.deltaX : e.deltaY) * (e.deltaMode ? 30 : 1); if (Math.abs(sum) < (fresh ? 40 : 240)) return; // the tail of a trackpad flick shouldn't count as another step
-    const n = Math.sign(sum); sum = 0; fresh = false; until = now + rest; (side ? x || y : y || x)(n);
+    const n = Math.sign(sum); sum = 0; fresh = false; until = now + rest; (side ? x || y : y || x)(n, 'wheel');
   }, { passive: false });
   document.addEventListener('keydown', e => {
     if (!at() || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.target.matches('input,textarea,select')) return; const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }[e.key], up = /Up|Down/.test(e.key), go = up ? y : x; if (!n || !go || (up && tall())) return; e.preventDefault(); go(n);
