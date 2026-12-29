@@ -4,7 +4,7 @@
 --tk:light-dark(#C8CDBF,#36427A);--tk-on:#D9A441;--tk-h:5px;--th:var(--brass);--th-w:22px;--th-h:34px;--th-r:11px;--th-s:0 2px 4px rgb(0 0 0/.5),inset 0 0 0 1px #7A5414;
 & body{background:var(--bg);color:var(--tx);font:500 18px/1.5 "Alegreya Sans",Optima,sans-serif}
 & h1,& h2{font-family:Limelight,Georgia,serif;font-weight:400;text-wrap:balance;line-height:1.12}
-& .p-house{min-height:100vh;padding:0 0 130px;position:relative;overflow-x:clip;background:light-dark(repeating-linear-gradient(115deg,rgb(255 255 255/.5) 0 2px,#0000 2px 90px,rgb(120 140 125/.16) 90px 92px,#0000 92px 170px),none)}& .p-house.bare{padding-bottom:40px}
+& .p-house{min-height:100vh;padding:0 0 130px;position:relative;overflow-x:clip;background:repeating-linear-gradient(115deg,light-dark(rgb(255 255 255/.5),#0000) 0 2px,#0000 2px 90px,light-dark(rgb(120 140 125/.16),#0000) 90px 92px,#0000 92px 170px)}& .p-house.bare{padding-bottom:40px}
 /* The painted sky: small bulbs in a deep blue ceiling */
 &[data-shade=dark] .p-house::before{content:"";position:absolute;inset:0;z-index:-1;background:radial-gradient(1.6px 1.6px at 30px 40px,#FFE9B8,#0000),radial-gradient(1.2px 1.2px at 130px 190px,#fff,#0000),radial-gradient(1px 1px at 220px 90px,#fff,#0000),radial-gradient(1.8px 1.8px at 290px 260px,#FFE9B8,#0000),radial-gradient(1px 1px at 70px 300px,#CFDcff,#0000);background-size:330px 340px}
 /* Proscenium */
