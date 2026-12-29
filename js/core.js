@@ -290,7 +290,7 @@ window.App = {
 function listen() {
     document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
     document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.ask != null) Ask.load(); }); // ready by the time they've finished typing
-    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { askAgain(); S.asked = S.ask; save(); draw('ask'); } });
+    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { askAgain(); S.asked = S.ask; save(); S.route === 'ask' ? draw('ask') : go('ask'); } });
     document.addEventListener('input', e => {
       const t = e.target; if (t.type === 'range') paintRange(t);
       if (t.dataset.ask != null) { S.ask = t.value; save(); }
