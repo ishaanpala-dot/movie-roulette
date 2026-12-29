@@ -45,7 +45,7 @@
 & .w-tile,& .w-playing{position:relative}& .w-tile>button:first-child,& .w-playing>button:first-child{display:block;width:100%;text-align:center}& .w-tile .add{right:4px;top:4px}& .w-playing .add{right:2px;top:2px}& .w-last{margin-left:auto}
 & .w-rr{display:flex;align-items:center}& .w-rr .add{position:static;flex:none;width:44px;height:44px}& .w-tcov{width:150px;flex:none}& .w-thead .w-tcov .cover{width:auto}
 & .w-tv .tv-screen{border-radius:4px}& .tv-play{font-weight:600}& .tv-play .ic{width:48px;height:48px;padding:12px;border-radius:4px;background:var(--acc);color:var(--onacc)}& .tv-play .ic path{fill:currentColor}& .tv-bar{gap:8px;margin-top:10px}& .tv-bar button{min-height:32px;padding:0 12px;border-radius:4px;background:var(--ctl);border:1px solid var(--st);border-bottom-color:var(--st2)}& .tv-bar button:hover{background:color-mix(in srgb,var(--ctl) 94%,var(--tx))}
-& .w-shops{flex-wrap:wrap}& .w-shops .w-chips{width:100%}
+& .w-tg{margin:12px 0 6px;color:var(--sec)}& .w-shops{flex-wrap:wrap}& .w-shops .w-chips{width:100%}
 & .w-ways{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;margin-bottom:12px}& .w-ways dt{color:var(--sec);line-height:32px}& .w-ways dd{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;min-height:32px}& .w-win a{color:var(--acc)}
 & .w-win a.w-btn{color:inherit;text-decoration:none}& .w-win a.w-btn .ic{width:14px;height:14px}& .w-ways small{color:var(--sec)}
 & .w-badge{position:absolute;right:1px;top:1px;font-style:normal;font-size:11px;line-height:16px;min-width:16px;padding:0 4px;border-radius:8px;background:var(--acc);color:var(--onacc);text-align:center}

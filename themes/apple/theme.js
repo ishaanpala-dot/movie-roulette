@@ -86,7 +86,7 @@ ${A.sync.offer ? account() : ''}<h2 class="a-gh">Who's watching</h2><div class="
 <h2 class="a-gh">Your streaming services</h2>${shops()}<p class="a-foot">Your watchlist can show only what's on these or free. ${A.sync.on ? 'Shared by every device signed in to this profile.' : 'Saved in this browser.'}</p>
 <h2 class="a-gh">Appearance</h2><div class="a-pad a-look">${seg([['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto']], A.look(), 'look:')}</div><p class="a-foot">${A.who() === 'both' ? 'For when you watch together' : `For ${A.NAMES[A.who()]}`}, on this device. Auto follows the device.</p>
 <h2 class="a-gh">How much to show</h2><div class="a-group"><div class="a-sl det"><div class="a-ends"><span>Minimal</span><span>Everything</span></div><input type="range" aria-label="How much to show" min="0" max="100" value="${A.S.detail}" data-detail data-fk="detail"></div></div><p class="a-foot">At Minimal, Home shows a single pick.</p>
-<h2 class="a-gh">Theme</h2><div class="a-group">${Object.values(A.THEMES).map(t => `<button class="a-lrow slim" data-act="theme:${t.id}"><span class="a-sw">${t.swatch}</span><span class="a-lt"><b>${t.name}</b><small>${t.line}</small></span>${A.S.theme === t.id ? `<i class="a-tick">${I('check', 2.4)}</i>` : ''}</button>`).join('')}</div>
+<h2 class="a-gh">Theme</h2>${A.themeGroups.map(([g, l]) => `<h3 class="a-gs">${g}</h3><div class="a-group">${l.map(t => `<button class="a-lrow slim" data-act="theme:${t.id}"><span class="a-sw">${t.swatch}</span><span class="a-lt"><b>${t.name}</b><small>${t.line}</small></span>${A.S.theme === t.id ? `<i class="a-tick">${I('check', 2.4)}</i>` : ''}</button>`).join('')}</div>`).join('')}
 <h2 class="a-gh">Your taste</h2><div class="a-group">${['p1', 'p2'].map(p => `<button class="a-cell" data-act="quickwho:${p}"><span>Rate titles as ${A.NAMES[p]}</span><b>${Object.values(A.S.quick[p]).filter(v => v != null).length} of 20</b><i class="a-chev">${I('right', 2.4)}</i></button>`).join('')}</div>
 ${A.sync.offer ? '' : account()}
 <div class="a-group gap">${A.S.sample || A.sync.on ? '' : '<button class="a-cell blue" data-act="sample">Fill diary with made-up entries</button>'}<button class="a-cell red" data-act="reset">${A.resetText}</button>${A.sync.state === 'in' ? `<button class="a-cell red" data-act="deleteme">${A.sure('delete', 'Delete my account', 'Tap again, then confirm with Google')}</button>` : ''}</div>${A.sync.on ? '' : '<p class="a-foot">Until you sign in, everything is saved in this browser only.</p>'}
@@ -98,8 +98,7 @@ ${!q.p ? `<h1>Who's rating?</h1><div class="a-group">${['p1', 'p2'].map(p => `<b
   },
 };
 App.theme({
-  id: 'apple', name: 'Glass', line: 'Apple-style, light and dark', transitions: true,
-  swatch: '<svg viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#0088FF"/><rect x="6" y="24" width="20" height="9" rx="4.500" fill="#fff" opacity=".9"/><circle cx="31" cy="28.500" r="4.500" fill="#fff" opacity=".9"/></svg>',
+  id: 'apple', transitions: true,
   view(api) { A = api; const r = A.S.route, bare = ['who', 'quick', 'log'].includes(r); return `${bare ? '' : side()}<div class="a-body ${bare ? 'bare' : ''}">${r === 'log' ? '' : ''}${(V[r] || V.home)()}</div>${bare ? '' : bar()}`; },
   fly: (x, y, k) => ({ frames: [{ transform: 'none' }, { transform: `translate(${x * .3}px,${y * .3 - 50}px) scale(.62)`, offset: .45 }, { transform: `translate(${x}px,${y}px) scale(${k})`, opacity: .5 }], opts: { duration: 520, easing: 'cubic-bezier(.4,.1,.3,1)' } }),
   land: [{ transform: 'none' }, { transform: 'scale(1.16)' }, { transform: 'none' }],

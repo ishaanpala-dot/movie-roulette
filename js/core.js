@@ -15,7 +15,7 @@ const SAMPLE = 'm445571 m290250 m587792 m814776 m1035259 m501929 m315162 m629542
 const fromSample = s => { if (s.real) return s; const id = x => /^t\d+$/.test(x) ? SAMPLE[+x.slice(1)] || x : x, e = d => d && ({ ...d, title: id(d.title) }), q = m => Object.fromEntries(Object.entries(m).map(([k, v]) => [id(k), v])); return { ...s, real: true, title: id(s.title), saved: s.saved.map(id), hidden: s.hidden.map(id), diary: s.diary.map(e), draft: e(s.draft), quick: { p1: q(s.quick.p1), p2: q(s.quick.p2) } }; };
 let S = blank();
 try { S = Object.assign(blank(), convert(JSON.parse(localStorage.getItem(KEY) || '{}'))); } catch {}
-const THEMES = {}; let root, model, last = '', past = [], pageScroll = {}, toastTimer;
+const THEMES = {}, themeGroups = THEME_LIST.map(([g, l]) => [g, l.map(t => THEMES[t.id] = { ...t, swatch: `<svg viewBox="0 0 40 40" aria-hidden="true">${t.swatch}</svg>` })]); let root, model, last = '', past = [], pageScroll = {}, toastTimer;
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // Real names never go in the code: they are saved data, and typed in Settings or brought in by js/sync.js after sign-in.
@@ -214,8 +214,16 @@ async function go(route, title, el) {
 function back() { trip++; const p = past.pop() || ['home', '', 0]; from = 'out'; shared = S.route === 'title' && p[0] !== 'title' ? S.title : ''; origin = null; land = p[2] || 0; S.route = p[0]; if (p[1]) S.title = p[1]; if (S.route === 'log' && !S.draft) S.route = 'home'; save(); draw('route'); }
 let undo = null;
 function toast(msg, undoFn) { undo = undoFn || null; let t = $('#toast'); t.innerHTML = `<span>${esc(msg)}</span>${undoFn ? '<button data-act="undo">Undo</button>' : ''}`; t.className = 'on'; clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', 5000); }
+// A theme's files are fetched the first time it's needed, and kept for the rest of the visit.
+const fetched = {};
+const need = id => fetched[id] ||= new Promise((ok, no) => {
+  const add = (tag, o) => { const x = Object.assign(document.createElement(tag), o); document.head.append(x); return x; }, t = THEMES[id]; if (t.fonts) add('link', { rel: 'stylesheet', href: `https://fonts.googleapis.com/css2?family=${t.fonts}&display=swap` });
+  let left = 2; const one = () => { if (!--left) t.view ? ok() : no(Error('empty theme')); }; [add('link', { rel: 'stylesheet', href: `themes/${id}/theme.css` }), add('script', { src: `themes/${id}/theme.js` })].forEach(x => { x.onload = one; x.onerror = no; });
+}).catch(e => { delete fetched[id]; throw e; });
+let changing = '';
 async function setTheme(id) {
-  if (id === S.theme) return; const b = $('#boot');
+  if (id === S.theme || !THEMES[id] || changing === id) return; changing = id; const b = $('#boot');
+  try { await need(id); } catch { if (changing === id) { changing = ''; toast("That theme didn't load. Check your connection and try again"); } return; } if (changing !== id) return; changing = '';
   if (THEMES[S.theme].leave) THEMES[S.theme].leave();
   b.className = 'boot-' + id + ' on'; b.innerHTML = THEMES[id].boot || '';
   await new Promise(r => setTimeout(r, calm() ? 0 : 380));
@@ -282,16 +290,16 @@ const api = {
   trailer: (t, words) => Trailer.html(t, words), get justLogged() { return justLogged; }, get origin() { return origin; },
   // The one-tap watchlist button that sits on a poster.
   add: (t, on = 'check', off = 'plus') => `<button class="add" data-act="save:${t.id}" data-fk="ad${t.id}" aria-pressed="${isSaved(t)}" aria-label="${isSaved(t) ? 'Take' : 'Put'} ${esc(t.title)} ${isSaved(t) ? 'off' : 'on'} your watchlist">${icon(isSaved(t) ? on : off, 2.4)}</button>`,
-  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
+  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES, themeGroups,
   pct: x => Math.round(x * 100), model: () => model,
   list: { mood: Object.entries(MOODS).map(([k, m]) => [k, m.label]), occasion: OCCASIONS.map(x => [x, x]), where: PLACES.map(x => [x, x]) },
 };
 window.App = {
-  theme(t) { THEMES[t.id] = t; },
+  theme(t) { Object.assign(THEMES[t.id], t); },
   async start() {
     root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen();
-    const boot = $('#boot'), slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250);
-    try { await Catalogue.load(); } catch { clearTimeout(slow); boot.className = ''; root.innerHTML = '<main class="no-load"><h1>The catalogue didn\'t load</h1><p>Check your connection, then try again.</p><button onclick="location.reload()">Try again</button></main>'; return; }
+    const boot = $('#boot'), theme = need(S.theme).catch(() => { S.theme = 'apple'; document.documentElement.dataset.platform = 'apple'; return need('apple'); }); let slow; theme.then(() => { slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250); }, () => {});
+    try { await Promise.all([Catalogue.load(), theme]); } catch { clearTimeout(slow); boot.className = ''; root.innerHTML = '<main class="no-load"><h1>The catalogue didn\'t load</h1><p>Check your connection, then try again.</p><button onclick="location.reload()">Try again</button></main>'; return; }
     S = fromSample(S); Catalogue.mine = S.services; const used = [S.title, S.draft?.title, ...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)];
     const extra = Catalogue.extra; if (used.some(id => id && !Catalogue.get(id))) await extra(); else setTimeout(extra, 1500);
     if ((S.route === 'log' && !S.draft) || (S.route === 'title' && get(S.title)?.gone !== undefined)) S.route = 'home';
