@@ -11,8 +11,8 @@ const V = {
   who: () => `<main class="d-who"><div class="d-gate">${board('Who’s in the car?', 'h1')}<div class="d-cars">${[['p1', '#B3261C'], ['p2', '#1D7F86'], ['both', '#D9A21B']].map(([w, c]) => `<button data-act="viewer:${w}">${car(c)}<b>${A.esc(A.NAMES[w])}</b></button>`).join('')}</div>${K.signin()}</div></main>`,
   home: () => {
     const h = A.home(), t = h.hero, d = A.S.detail;
-    return `<main><section class="d-front"><div class="d-sky" aria-hidden="true"><i></i></div>${tower(`<button data-act="open:${t.id}" data-fk="screen" aria-label="${A.esc(t.title)}">${K.still(t)}</button>`)}<div class="d-sign"><b class="d-neon">Tonight</b><div class="d-letters"><h1>${A.esc(t.title)}</h1>${d > 10 ? `<p>${A.esc(A.reason(t))}</p>` : ''}<p>${A.mins(t)}, ${t.year}</p></div></div><div class="d-row0" aria-hidden="true">${['#1D7F86', '#B3261C', '#D9A21B', '#E9E4D4', '#3E5B8C'].map(car).join('')}</div></section>
-<section class="d-under">${d > 30 ? `<p class="d-blurb">${A.esc(t.blurb)}</p>` : ''}<div class="k-acts">${K.btn(`open:${t.id}`, 'Take a look')}${K.saveBtn(t, 'alt')}</div></section>
+    return `<main>${A.spot({ open: 'Take a look' }) || `<section class="d-front"><div class="d-sky" aria-hidden="true"><i></i></div>${tower(`<button data-act="open:${t.id}" data-fk="screen" aria-label="${A.esc(t.title)}">${K.still(t)}</button>`)}<div class="d-sign"><b class="d-neon">Tonight</b><div class="d-letters"><h1>${A.esc(t.title)}</h1>${d > 10 ? `<p>${A.esc(A.reason(t))}</p>` : ''}<p>${A.mins(t)}, ${t.year}</p></div></div><div class="d-row0" aria-hidden="true">${['#1D7F86', '#B3261C', '#D9A21B', '#E9E4D4', '#3E5B8C'].map(car).join('')}</div></section>
+<section class="d-under">${d > 30 ? `<p class="d-blurb">${A.esc(t.blurb)}</p>` : ''}<div class="k-acts">${K.btn(`open:${t.id}`, 'Take a look')}${K.saveBtn(t, 'alt')}</div></section>`}
 <section class="d-moods"><h2>What mood are you in?</h2>${K.pick(A.list.mood, A.S.mood, 'mood:', 'Mood')}</section>
 ${h.rows.map(r => `<section class="d-sec">${board(r.title)}${lot(r.id, r.items, x => K.wild(h, r, x))}</section>`).join('')}</main>`;
   },

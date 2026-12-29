@@ -22,7 +22,7 @@ This file is committed to a public repo. Keep names, emails, keys and viewing hi
 - **Shuffle:** a page of random movies, shows or both, with reroll and filters.
 - **Title page:** poster, details, fit, where to watch, trailer, log, watchlist, never show.
 - **Diary:** mood before and after, occasion, where, and two sliders per person: liked it, suited the mood. Both people rate a shared watch. TV is rated by season.
-- **Detail slider:** one smooth slider from Minimal (a single pick) to Everything.
+- **Detail slider:** one smooth slider from Minimal (a single pick) to Everything. It sets how rich the page looks as well as how much is on it: `A.rich` is 0 up to 15 (no extras), 1 in the middle, and 2 from 70 (a spotlight film across the top of Home).
 - **Quick start:** each person rates about 20 known titles.
 - **Catalogue:** as large as practical, 2000 onwards, leaning newer. Older titles appear only through search. Include Hollywood, Indian, Korean, Japanese, Chinese-language and Malaysian titles, anime and animation. Drop obscure titles so Shuffle stays good. Show everything, labelled with where to watch in Australia.
 - Christmas titles are pushed down outside December.
@@ -44,13 +44,14 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 - `js/sync.js` Google sign-in and syncing. Names, ratings, diary, saved and hidden titles, and the streaming services they have live in one Firestore record per profile (`homes/<id of the account that started it>`); everything else stays on the device. Other Google accounts join with a one-time code. Anyone may sign up and gets their own empty profile, so treat everything read from Firestore as untrusted. `firestore.rules` must be pasted into the Firebase console by the owner after any change.
 - `js/ask.js` works out what a request to Ask means, in the browser. The model (potion-base-4M, MIT licence) is a table of numbers for each piece of a word, about 7 MB with the titles, downloaded when Ask is first opened and kept on the device. It tells a feeling from a described story. Until it's ready, on data saver or if it fails, key words are used. The weekly job (`catalogue/ask.mjs`) uses the same code to place every title, so change both together. It was chosen over all-MiniLM-L6-v2 (about 37 MB) because it found described stories at least as well.
 - `js/motion.js` updates the page in place and runs the flying posters and the spin; each theme sets its own movement with `fly`, `land` and `toss`. `js/trailer.js` plays trailers. Mark elements with `data-wl` (where saved posters fly to), `data-spin` (can be picked by the spin), `data-hero` (the title page's poster) and `data-live` (left alone by updates).
+- `js/feel.js` and `css/feel.css` hold the finer touches: the look inside a title when the mouse rests on a poster (or a finger holds it), light that follows the mouse, a cursor for each theme, and the burst on saving. The film banner is `A.spot()` in `js/core.js`. Each theme gives these its own look at the end of its `theme.css`. Everything in the hover card must also be reachable without it.
 - Light, Dark and Auto are kept per viewer in `look`, on the device only. `data-shade` on the root is always `dark` or `light`, for dark-mode touches that `light-dark()` can't do.
 - `catalogue/` is the weekly job: `fetch.mjs` collects from TMDB, `links.mjs` collects links to each service (GitHub secret `STREAMING_KEY`; skipped without it), `services.mjs` puts the two together, `tone.mjs` scores tone, `build.mjs` writes the files. `.github/workflows/site.yml` runs it and publishes the site. `node catalogue/get-data.mjs` copies the live data for local work.
 - The main list (about 13,000 well-known titles from 2000 on) feeds every suggestion. Older and lesser-known titles are found only by searching.
 - Catalogue data is never committed: TMDB allows it to be kept for six months at most, and git history keeps things forever.
 - `themes/<name>/theme.js` and `theme.css`: each theme draws the entire interface from the shared `api`. Themes never read the catalogue directly.
 - `js/themes.js` lists every theme (name, one line, fonts, small picture) for Settings. A theme's own files and fonts are fetched only when it's chosen. If they don't load, the current theme stays, or Glass is used at startup.
-- `js/kit.js` and `css/kit.css` hold the parts the 21 newer themes share: forms, sliders, lists, settings and the wording slots. A new theme supplies its own words, pages and look. Glass, Desktop and Video shop don't use the kit.
+- `js/kit.js` and `css/kit.css` hold the parts the newer themes share: forms, sliders, lists, settings and the wording slots. A new theme supplies its own words, pages and look. Glass, Desktop and Video shop don't use the kit.
 - In theme CSS, `light-dark()` works only for colours. Around a gradient or a number the browser drops the whole line, so use `[data-shade=dark]` for those. Don't name a theme variable `--ink`: covers set it.
 - Plain scripts, no framework, no build step. Keep it that way unless there's a strong reason, and ask first.
 
@@ -80,15 +81,16 @@ Re-check each one's terms and limits before building on it.
 
 ## Themes
 
-24 at launch. Each must feel like a different platform: its own layout, navigation, poster style, controls, motion, loading screen and wording. Changing colours and fonts alone is not a theme.
+26 so far, and room for more. Each must feel like a different platform: its own layout, navigation, poster style, controls, motion, loading screen and wording. Changing colours and fonts alone is not a theme.
 
 - Research real references first (published design guidelines, photos of real places) and follow them closely. For the Apple-style theme, match Apple's colours, button placement and corner shapes.
 - No real logos, brand names, characters or app artwork. Capture the feel.
 - Avoid the usual generated look: identical rounded cards, purple gradients, cream with a serif and terracotta, near-black with one neon accent, all-caps labels above headings, fade-up on every section.
 - The first three, Glass (`apple`), Desktop (`windows`) and Video shop (`videoshop`): the owner is happy with these, so keep their look.
-- The other 21 are built:
+- The owner found many of the others too alike: same page, different paint. A new or reworked theme needs its own way of browsing Home, and its own shape for the spotlight. Done so far: `gallery` (a wall you walk along), `noir` (an evidence board you drag), `arcade` (a character select), `mac` (windows and a Dock) and `guide` (a TV programme grid). The rest still have rows under a main pick.
+- The other 23 are built:
   - Clean: `streamer`, `magazine`, `gallery`
-  - Software: `retro`
+  - Software: `retro`, `mac`, `guide`
   - Moods: `fort`, `pastel`, `noir`
   - Places: `drivein`, `palace`, `tokyo`
   - Cars: `supercar`, `precision`, `street`

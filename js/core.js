@@ -162,15 +162,32 @@ const nearKept = t => { const k = `${t.id}|${version}`; if (nearlyKept.k !== k) 
 let simKept = {};
 const similar = t => { const k = `${t.id}|${version}|${who()}|${S.hidden.length}`; if (simKept.k !== k) simKept = { k, l: near(t, fresh().filter(x => x.known > .12)).slice(0, 10) }; return simKept.l; };
 
+// The spotlight: towards Everything, a film fills the top of Home, with a few more to flick between. words: { open, b, alt } names the button and its classes.
+let spotAt = '', spotWas = '';
+const spotFilms = () => { const h = home(); return [h.hero, ...(h.rows[0]?.items || []).filter(t => t !== h.hero).slice(0, 4)]; };
+const spotPic = (t, w) => t.wide ? `https://image.tmdb.org/t/p/w${w}/${t.wide}.jpg` : '';
+const spotNow = () => { const l = spotFilms(); return l.find(t => t.id === spotAt) || l[0]; };
+const spotImg = (t, cls) => t.wide ? `<img class="${cls}" data-key="sp${t.id}" src="${spotPic(t, 780)}" srcset="${spotPic(t, 780)} 780w, ${spotPic(t, 1280)} 1280w" sizes="max(100vw, 150vh)" alt="" decoding="async">` : '';
+const spotBack = () => { const t = spotNow(), was = spotWas && spotWas !== t.id && spotFilms().find(x => x.id === spotWas); return `${was ? spotImg(was, 'was') : ''}${spotImg(t, 'now')}`; };
+const spotReel = () => { const t = spotNow(); return `<div class="spot-reel" role="group" aria-label="More for the spotlight">${spotFilms().map(x => `<button data-act="spot:${x.id}" data-fk="sp-${x.id}" aria-pressed="${x === t}" aria-label="${esc(x.title)}">${cover(x)}</button>`).join('')}</div>`; };
+function spot(w = {}) {
+  if (S.detail < 70) return ''; const t = spotNow(), p = palette(t); spotFilms().forEach(x => x.a || Catalogue.more(x));
+  return `<section class="spot" style="--g:${p[0]}"><div class="spot-bg" data-key="spbg">${spotBack()}</div><div class="spot-in"><div class="spot-plate" data-key="pl${t.id}"><h1>${esc(t.title)}</h1><p>${esc(reason(t))}. ${mins(t)}, ${t.year}.</p><p>${esc(t.blurb)}</p><div class="k-acts"><button class="${w.b || 'k-btn'}" data-act="open:${t.id}" data-fk="spopen">${w.open || 'Open'}</button><button class="${w.alt || 'k-btn alt'}" data-act="save:${t.id}" data-fk="spsave">${isSaved(t) ? 'On your watchlist' : 'Add to watchlist'}</button></div></div>${spotReel()}</div></section>`;
+}
+async function spotTo(id) {
+  const t = get(id), now = spotNow(); if (t === now) return; await ready(t); if (t.wide) { const i = new Image(); i.srcset = `${spotPic(t, 780)} 780w, ${spotPic(t, 1280)} 1280w`; i.sizes = 'max(100vw, 150vh)'; await Promise.race([i.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]); }
+  if (S.detail < 70) return; spotWas = now.id; spotAt = id; draw('spot');
+}
+
 // Drawing
 let from = '', shared = '', land = 0, justLogged = '';
 // Light, dark or whatever the device uses. Each viewer has their own choice, kept on this device.
 const night = matchMedia('(prefers-color-scheme: dark)');
 const look = () => S.look[who()] || 'auto';
-const applyLook = () => { const d = document.documentElement.dataset, l = look(); if (l === 'auto') delete d.theme; else d.theme = l; d.shade = l === 'auto' ? night.matches ? 'dark' : 'light' : l; };
+const applyLook = () => { const d = document.documentElement.dataset, l = look(); if (l === 'auto') delete d.theme; else d.theme = l; d.shade = l === 'auto' ? night.matches ? 'dark' : 'light' : l; d.rich = S.detail <= 15 ? 0 : S.detail < 70 ? 1 : 2; Feel.wear(S.theme); };
 night.addEventListener('change', () => applyLook());
 function draw(kindOfChange = '') {
-  applyLook(); if (kindOfChange === 'route') Motion.cancel();
+  applyLook(); if (kindOfChange === 'route') { Motion.cancel(); Feel.hide(); }
   const th = THEMES[S.theme], keep = {}, act = document.activeElement, fk = act && act.dataset ? act.dataset.fk : '', sel = fk && 'selectionStart' in act ? act.selectionStart : null;
   $$('[data-keep]', root).forEach(e => keep[e.dataset.keep] = [e.scrollLeft, e.scrollTop]);
   const sameRoute = kindOfChange !== 'route';
@@ -239,6 +256,7 @@ const ACT = {
   viewer: v => { S.viewer = v; S.quickWho = ''; if (S.route === 'who') go('home'); else { save(); draw(); toast(v === 'both' ? 'Picking for both of you' : `Picking for ${NAMES[v]}`); } },
   mood: v => { S.mood = S.mood === v ? '' : v; save(); draw(); },
   type: v => { S.type = v; save(); draw(); },
+  spot: v => { spotTo(v); },
   reroll: () => { S.seed = (S.seed * 31 + 17) % 99991; save(); if (THEMES[S.theme].reroll) THEMES[S.theme].reroll(root, api, () => draw('reroll')); else draw('reroll'); },
   say: v => { askAgain(); S.ask = S.asked = v; save(); draw('ask'); },
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
@@ -281,6 +299,7 @@ const SOURCE = '<a href="https://www.movieofthenight.com/about/api" target="_bla
 const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', get watch() { return `Where-to-watch listings come from JustWatch, for Australia.${Catalogue.meta.links ? ` Links and some listings are provided by ${SOURCE}.` : ''}`; }, get listing() { return `Listings for Australia, from JustWatch${Catalogue.meta.links ? ` and ${SOURCE}` : ''}.`; }, get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
 const isSaved = t => S.saved.includes(t.id);
 const api = {
+  spot, spotBack, spotReel, spotNow, find: search, get richText() { return S.detail < 8 ? 'One pick, and nothing else.' : S.detail <= 15 ? 'A few rows, with no extras.' : S.detail < 70 ? 'Rows, plus a quick look when you rest on a poster. Go further for a spotlight film across the top of Home.' : 'All of it, with a spotlight film across the top of Home.'; }, get rich() { return S.detail <= 15 ? 0 : S.detail < 70 ? 1 : 2; },
   isSaved, watchlist, services, watchNow, look, has: n => S.services.includes(n), get readyText() { return S.services.length ? 'On your services' : 'Streaming now'; },
   // The same options as one list, so a shop that rents and sells it appears once.
   shopsFor: t => { const rows = []; (t.ways || []).forEach(([k, l]) => (l.length ? l : [{ name: 'Available', link: '' }]).forEach(o => { const r = rows.find(r => r.name === o.name && r.link === o.link); if (r) r.kinds.push(k.toLowerCase()); else rows.push({ ...o, kinds: [k] }); })); return rows.map(r => ({ ...r, kind: r.kinds.length > 2 ? `${r.kinds.slice(0, -1).join(', ')} or ${r.kinds.at(-1)}` : r.kinds.join(' or ') })); },
@@ -297,7 +316,7 @@ const api = {
 window.App = {
   theme(t) { Object.assign(THEMES[t.id], t); },
   async start() {
-    root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen();
+    root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen(); Feel.start(api, root);
     const boot = $('#boot'), theme = need(S.theme).catch(() => { S.theme = 'apple'; document.documentElement.dataset.platform = 'apple'; return need('apple'); }); let slow; theme.then(() => { slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250); }, () => {});
     try { await Promise.all([Catalogue.load(), theme]); } catch { clearTimeout(slow); boot.className = ''; root.innerHTML = '<main class="no-load"><h1>The catalogue didn\'t load</h1><p>Check your connection, then try again.</p><button onclick="location.reload()">Try again</button></main>'; return; }
     S = fromSample(S); Catalogue.mine = S.services; const used = [S.title, S.draft?.title, ...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)];

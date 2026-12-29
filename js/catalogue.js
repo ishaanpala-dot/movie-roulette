@@ -25,7 +25,7 @@ class Title {
   get trailer() { return this.get(2, ''); }
   get by() { return this.get(3, []); }
   get cast() { return this.get(4, []); }
-  get wide() { return this.get(5, ''); }
+  get wide() { const w = this.get(5, ''); return /^[\w-]+$/.test(w) ? w : ''; } // goes straight into picture addresses, so nothing but a plain file name
   // Every way to watch it in Australia, the viewers' own services first: [label, [{ name, link, via, mine }]]. No link means none is known, never a guess.
   get ways() {
     const all = this.get(9, []) || [], named = l => (l || []).map(i => M.shops[i]).filter(Boolean);

@@ -1,0 +1,24 @@
+/* The look inside a title, the spotlight banner and light on posters. Each theme dresses these in its own stylesheet. */
+.feel-bit{position:fixed;z-index:9600;width:12px;height:12px;pointer-events:none}.feel-bit svg{display:block;width:100%;height:100%}
+#peek{position:fixed;z-index:9400;width:290px;visibility:hidden;pointer-events:none;background:var(--pk,var(--card,#fff));color:var(--pk-tx,var(--tx,#111));border-radius:var(--pk-r,0);box-shadow:var(--pk-s,0 18px 50px rgb(0 0 0/.4));font-size:15px;line-height:1.4;text-align:left}
+#peek.on{visibility:visible;pointer-events:auto}#peek b{display:block;font-family:var(--pk-f,inherit);font-weight:var(--pk-w,700);font-size:var(--pk-z,20px);line-height:1.15;margin-bottom:4px}#peek .pk-meta{color:var(--pk-sec,var(--sec))}
+.pk-pic{display:block;width:100%;aspect-ratio:16/9;background:var(--g);overflow:hidden;border-radius:var(--pk-r,0) var(--pk-r,0) 0 0}.pk-pic img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.pk-in{padding:14px 16px 12px}.pk-in p+p{margin-top:4px}.pk-acts{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:10px}.pk-acts button{min-height:52px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:14px;border-radius:var(--pk-br,0);transition:background .15s}.pk-acts button:hover{background:color-mix(in srgb,currentColor 12%,transparent)}.pk-acts .ic{width:20px;height:20px;margin:0}.pk-acts [aria-pressed=true]{background:color-mix(in srgb,currentColor 16%,transparent)}
+#peek.sheet{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));top:auto;width:auto;max-width:420px;margin:auto}
+[data-act^="open:"] .cover{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* Spotlight: a film fills the top of Home, with the theme's own plate over it */
+.spot{position:relative;isolation:isolate;display:grid;align-items:end;min-height:min(92vh,860px);overflow:clip}
+.spot-bg{position:absolute;inset:0;z-index:-1;background:var(--g);-webkit-mask:var(--sp-m,linear-gradient(#000 74%,#0000));mask:var(--sp-m,linear-gradient(#000 74%,#0000))}.spot-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;display:block;filter:var(--sp-f,none)}.spot-bg::after{content:"";position:absolute;inset:0;background:var(--sp-o,none)}
+.spot-in{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px 28px;padding:38vh max(16px,calc((100% - 1160px)/2)) 104px}
+.spot-plate{width:min(500px,100%);background:var(--sp,var(--card));color:var(--sp-tx,var(--tx));padding:20px 22px 22px;border-radius:var(--sp-r,0)}.spot-plate h1{font-size:clamp(30px,8.600vw,var(--sp-z,46px));line-height:1.05;text-wrap:balance;margin-bottom:8px}.spot-plate p+p{margin-top:6px}.spot-plate .k-acts{margin-top:14px}
+.spot-reel{display:flex;gap:10px;padding:8px;max-width:100%}.spot-reel button{flex:0 1 56px;min-width:0;width:56px;transition:transform .25s cubic-bezier(.2,.8,.3,1),opacity .2s;opacity:.82}.spot-reel button:is(:hover,:focus-visible){transform:translateY(-6px);opacity:1}.spot-reel [aria-pressed=true]{transform:translateY(-6px) scale(1.120);opacity:1}.spot-reel .cover{box-shadow:0 0 0 2px var(--sp-e,#fff),0 6px 16px rgb(0 0 0/.5);border-radius:var(--sp-cr,0)}.spot-reel [aria-pressed=true] .cover{box-shadow:0 0 0 3px var(--sp-on,var(--focus,#fff)),0 8px 22px rgb(0 0 0/.6)}
+@media (min-width:800px){.spot-in{padding-top:30vh}.spot-reel button{flex-basis:74px;width:74px}.spot-plate{padding:26px 30px 28px}}
+/* Light and tilt follow the mouse where a theme asks for them */
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){
+.k-open .cover{transition:transform .35s cubic-bezier(.2,.8,.3,1),box-shadow .2s,filter .3s}
+.k-open:hover .cover{transform:var(--lift,none)}
+.k-open .cover::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:var(--sheen,none)}.k-open:hover .cover::after{opacity:1}
+.spot-bg .now{animation:sp-in .7s ease-out both,sp-drift 26s linear both}.spot-plate>*{animation:sp-text .45s cubic-bezier(.2,.8,.3,1) both}
+#peek.on{animation:pk-in .22s cubic-bezier(.2,.8,.3,1) both;transform-origin:var(--from,0%) 42%}}
+@media (hover:none) and (prefers-reduced-motion:no-preference){.spot-bg .now{animation:sp-in .6s ease-out both}#peek.on{animation:pk-up .24s cubic-bezier(.2,.8,.3,1) both}}
+@keyframes sp-in{from{opacity:0}}@keyframes sp-drift{from{transform:scale(1.001)}to{transform:scale(1.070)}}@keyframes sp-text{from{transform:translateY(10px);opacity:0}}@keyframes pk-in{from{transform:scale(.88);opacity:0}}@keyframes pk-up{from{transform:translateY(40px);opacity:0}}

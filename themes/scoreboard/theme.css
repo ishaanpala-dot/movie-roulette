@@ -35,3 +35,11 @@
 }
 @keyframes o-lamp{0%{background:#F2C230}35%{background:#0A1C13}}@keyframes o-new{from{background:#F2C230}}
 .boot-scoreboard{background:#1F5A3E}.boot-scoreboard.off{opacity:0;transition:opacity .25s}.o-boot{display:flex;gap:8px}.o-boot i{font:900 90px/1.150 "Big Shoulders Display",Impact,sans-serif;width:74px;text-align:center;background:linear-gradient(#143B29 49%,#08170F 49% 51%,#143B29 51%);color:#fff;animation:o-fl .5s infinite alternate ease-in}.o-boot i:nth-child(2){animation-delay:.12s}.o-boot i:nth-child(3){animation-delay:.24s}@keyframes o-fl{from{transform:rotateX(-70deg)}}
+/* Finer touches: the spotlight, the look inside a title, and what the mouse does */
+[data-platform=scoreboard]{
+--pk-f:"Big Shoulders Display",sans-serif;--pk-w:900;--pk-z:27px;--pk-s:0 0 0 5px var(--trim),0 14px 30px rgb(0 0 0/.45);
+& .spot{min-height:0;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto}& .spot-in{display:contents}& .spot-bg{position:relative;inset:auto;grid-area:1/1;z-index:0;height:min(47vh,520px)}& .spot-reel{grid-area:1/1;align-self:end;justify-self:end;z-index:1;margin:0 max(12px,calc((100% - 1160px)/2)) 14px}& .spot-plate{grid-area:2/1;z-index:1;width:100%;max-width:1160px;margin:auto}& .spot{--sp:none;--sp-tx:#F2EFE4;--focus:#fff;--sp-m:none;background:var(--bd);padding:14px 14px 20px;border-bottom:8px solid var(--trim)}& .spot-bg{border:6px solid #0A0D0F;outline:7px dotted #FFD23F;outline-offset:-3px;--sp-f:saturate(1.350) contrast(1.120);--sp-o:radial-gradient(circle,#0000 1.200px,rgb(0 0 0/.55) 2px) 0 0/4px 4px}& .spot-plate{padding:20px 6px 6px}& .spot-plate h1{color:#FFD23F;font-size:clamp(44px,13vw,96px);letter-spacing:.005em}& .spot .k-btn.alt{background:#F8F6EC;color:#14231B}
+@media (min-width:800px){& .spot-plate{display:grid;grid-template-columns:1.300fr 1fr;gap:2px 44px}& .spot-plate h1{grid-row:span 3}}@media (max-width:799px){& .spot-bg{height:46vh}}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-open:hover .cover{outline:6px dotted #FFD23F;outline-offset:3px;animation:o-chase .5s steps(1) infinite}& .spot-bg{animation:o-chase 1.400s steps(1) infinite}}
+}
+@keyframes o-chase{50%{outline-color:#8A6A12}}
