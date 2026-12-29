@@ -13,6 +13,10 @@ Then open http://localhost:8000. The first command copies the published catalogu
 
 `.github/workflows/site.yml` runs every week. It collects titles from TMDB, works out each title's tone, and publishes the result with the site. The data is never committed. It needs one repository secret, `TMDB_TOKEN`.
 
+## Sign-in and sync
+
+The site works without signing in, saving to the browser. Signing in with Google shares everything between devices through Firestore. Each Google account gets its own private profile. A one-time code in Settings links another account to the same one. The security rules in `firestore.rules` enforce this: after changing them, paste the file into the Firebase console and publish. `signUpsOpen` in the console turns new accounts off.
+
 `CLAUDE.md` holds the decisions and the build plan.
 
 ## Credits

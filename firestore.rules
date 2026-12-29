@@ -1,0 +1,50 @@
+rules_version = '2';
+// Paste all of this into Firebase console > Firestore Database > Rules and press Publish. Nothing needs filling in.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Change true to false in the console to stop new people signing up. Existing accounts keep working.
+    function signUpsOpen() { return true; }
+
+    function me() { return request.auth.uid; }
+    function google() { return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com' && request.auth.token.email_verified == true; }
+
+    // Which profile an account opens. This only points at one: the profile's own member list decides who gets in.
+    match /accounts/{uid} {
+      allow get, delete: if google() && me() == uid;
+      allow create, update: if google() && me() == uid && request.resource.data.keys().hasOnly(['home', 'code']) && request.resource.data.home is string;
+    }
+
+    // One profile, named after the account that started it. Up to four linked accounts share it.
+    match /homes/{home} {
+      function shape() { return request.resource.data.keys().hasOnly(['members', 'names', 'quick', 'diary', 'saved', 'hidden']); }
+      function change() { return request.resource.data.members.diff(resource.data.members); }
+      function same() { return request.resource.data.members == resource.data.members; }
+      // The owner can unlink anyone else. A linked account can only unlink itself.
+      function unlinks() { return change().addedKeys().size() == 0 && change().changedKeys().size() == 0 && !(home in change().removedKeys()) && (me() == home || change().removedKeys().hasOnly([me()])); }
+      // Joining needs a code made for this profile in the last 15 minutes, and uses it up.
+      function code() { return getAfter(/databases/$(database)/documents/accounts/$(me())).data.code; }
+      function ticket() { return get(/databases/$(database)/documents/codes/$(code())).data; }
+      function joins() {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members'])
+          && change().addedKeys().hasOnly([me()]) && change().removedKeys().size() == 0 && change().changedKeys().size() == 0
+          && request.resource.data.members[me()] == request.auth.token.email && request.resource.data.members.size() <= 4
+          && ticket().home == home && request.time < ticket().made + duration.value(15, 'm')
+          && !existsAfter(/databases/$(database)/documents/codes/$(code()));
+      }
+      allow get: if google() && (me() == home || me() in resource.data.members);
+      allow create: if google() && signUpsOpen() && me() == home && shape() && request.resource.data.members.keys().hasOnly([me()]) && request.resource.data.members[me()] == request.auth.token.email;
+      allow update: if google() && shape() && ((me() in resource.data.members && (same() || unlinks())) || joins());
+      allow delete: if google() && me() == home && (resource == null || resource.data.members.size() == 1);
+    }
+
+    // One-time link codes. Nobody can list them, so a code is only useful to someone who was given it.
+    match /codes/{code} {
+      allow get: if google();
+      allow create: if google() && code.matches('^[A-Z2-9]{8}$') && request.resource.data.keys().hasOnly(['home', 'by', 'made'])
+        && request.resource.data.by == me() && request.resource.data.made == request.time
+        && me() in get(/databases/$(database)/documents/homes/$(request.resource.data.home)).data.members;
+      allow delete: if google() && (resource.data.by == me() || getAfter(/databases/$(database)/documents/accounts/$(me())).data.code == code);
+    }
+    // Everything else is refused.
+  }
+}

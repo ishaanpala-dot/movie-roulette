@@ -18,11 +18,11 @@ try { S = Object.assign(blank(), convert(JSON.parse(localStorage.getItem(KEY) ||
 const THEMES = {}; let root, model, last = '', past = [], pageScroll = {}, toastTimer;
 const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-// Real names never go in the code: they are saved data, and will come from Firestore after sign-in through App.names().
+// Real names never go in the code: they are saved data, and typed in Settings or brought in by js/sync.js after sign-in.
 const NAMES = { both: 'Both' };
 const setNames = n => { S.names = { ...S.names, ...n }; ['p1', 'p2'].forEach((p, i) => NAMES[p] = String(S.names[p] || '').replace(/[<>&"]/g, '').trim() || `Person ${i + 1}`); };
 const initial = p => NAMES.p1[0].toUpperCase() === NAMES.p2[0].toUpperCase() ? p[1] : NAMES[p][0].toUpperCase();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} Sync.push(); };
 const get = id => Catalogue.get(id) || (id ? { id, i: 0, title: 'Title no longer listed', year: 2000, type: 'movie', mins: 0, seasons: 0, lang: '', genres: [], tone: Array(11).fill(.4), blurb: '', about: '', where: 'No listing right now', by: [], cast: [], q: 0, known: 0, mask: 0, gone: true } : undefined);
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -159,6 +159,7 @@ const paintRange = e => e.style.setProperty('--v', ((e.value - e.min) / (e.max -
 const ready = t => t && !t.gone && !t.a ? Promise.race([Catalogue.more(t), new Promise(r => setTimeout(r, 350))]) : null;
 let trip = 0;
 async function go(route, title) {
+  if (route === 'settings' || route === 'who') Sync.prepare();
   const mine = ++trip;
   const want = route === 'title' ? get(title || S.title) : route === 'home' ? home().hero : null, wait = ready(want); if (wait) { await wait; if (mine !== trip) return; }
   if (route !== S.route || (title && title !== S.title)) { past.push([S.route, S.title]); if (past.length > 30) past.shift(); }
@@ -178,6 +179,8 @@ async function setTheme(id) {
 }
 const newDraft = (t, e) => e ? JSON.parse(JSON.stringify(e)) : { title: t.id, who: who(), season: t.type === 'tv' ? 1 : 0, date: today(), moodBefore: S.mood, moodAfter: '', occasion: '', where: 'Home', ratings: { p1: { like: 60, fit: 60 }, p2: { like: 60, fit: 60 } } };
 
+let sure = '', codeText = ''; // sure: the button waiting for its second tap
+const twice = k => { if (sure === k) { sure = ''; return true; } sure = k; draw(); setTimeout(() => { if (sure === k) { sure = ''; if (S.route === 'settings') draw(); } }, 5000); return false; };
 const ACT = {
   go: v => go(v), open: v => go('title', v), back, home: () => go('home'),
   viewer: v => { S.viewer = v; S.quickWho = ''; if (S.route === 'who') go('home'); else { save(); draw(); toast(v === 'both' ? 'Picking for both of you' : `Picking for ${NAMES[v]}`); } },
@@ -186,11 +189,11 @@ const ACT = {
   reroll: () => { S.seed = (S.seed * 31 + 17) % 99991; save(); if (THEMES[S.theme].reroll) THEMES[S.theme].reroll(root, api, () => draw('reroll')); else draw('reroll'); },
   say: v => { S.ask = S.asked = v; save(); draw('ask'); },
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
-  save: v => { const has = S.saved.includes(v), old = [...S.saved]; S.saved = has ? S.saved.filter(x => x !== v) : [v, ...S.saved]; save(); draw(); toast(has ? 'Removed from Saved' : 'Saved for later', () => { S.saved = old; }); },
-  hide: v => { const old = [...S.hidden]; if (S.hidden.includes(v)) { S.hidden = S.hidden.filter(x => x !== v); save(); draw(); toast('It can be suggested again'); return; } S.hidden.push(v); save(); if (S.route === 'title') back(); else draw(); toast(`${get(v).title} won't be suggested`, () => { S.hidden = old; }); },
+  save: v => { const has = S.saved.includes(v), at = S.saved.indexOf(v); S.saved = has ? S.saved.filter(x => x !== v) : [v, ...S.saved]; save(); draw(); toast(has ? 'Removed from Saved' : 'Saved for later', () => { S.saved = S.saved.filter(x => x !== v); if (has) S.saved.splice(at, 0, v); }); },
+  hide: v => { if (S.hidden.includes(v)) { S.hidden = S.hidden.filter(x => x !== v); save(); draw(); toast('It can be suggested again'); return; } S.hidden.push(v); save(); if (S.route === 'title') back(); else draw(); toast(`${get(v).title} won't be suggested`, () => { S.hidden = S.hidden.filter(x => x !== v); }); },
   log: v => { S.draft = newDraft(get(v)); go('log', v); },
   edit: v => { const e = S.diary.find(x => x.id === v); S.draft = newDraft(null, e); go('log', e.title); },
-  del: v => { const old = [...S.diary]; S.diary = S.diary.filter(x => x.id !== v); rebuild(); save(); if (S.route === 'log') { S.draft = null; go('diary'); } else draw(); toast('Removed from the diary', () => { S.diary = old; rebuild(); }); },
+  del: v => { const old = S.diary.find(x => x.id === v); if (!old) return; S.diary = S.diary.filter(x => x.id !== v); rebuild(); save(); if (S.route === 'log') { S.draft = null; go('diary'); } else draw(); toast('Removed from the diary', () => { S.diary = [old, ...S.diary].sort((a, b) => b.date.localeCompare(a.date)); rebuild(); }); },
   set: v => { const i = v.indexOf('='), k = v.slice(0, i), x = v.slice(i + 1); S.draft[k] = k === 'season' ? +x : (S.draft[k] === x && !['who'].includes(k) ? '' : x); save(); draw(); },
   done: () => {
     const d = S.draft, ps = d.who === 'both' ? ['p1', 'p2'] : [d.who]; d.ratings = Object.fromEntries(ps.map(p => [p, d.ratings[p] || { like: 60, fit: 60 }]));
@@ -204,19 +207,23 @@ const ACT = {
     const T = n => TITLES.find(t => t.title === n)?.id || TITLES[0].id, mk = (n, w, ago, mb, oc, wh, ma, a, b, season = 0) => { const d = new Date(); d.setDate(d.getDate() - ago); return { id: 's' + n, title: T(n), who: w, season, date: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, moodBefore: mb, occasion: oc, where: wh, moodAfter: ma, ratings: w === 'both' ? { p1: { like: a[0], fit: a[1] }, p2: { like: b[0], fit: b[1] } } : { [w]: { like: a[0], fit: a[1] } } }; };
     S.diary = [mk('Game Night', 'both', 2, 'tired', 'Quiet night in', 'Home', 'happy', [84, 90], [78, 88]), mk('Parasite', 'both', 9, 'curious', 'Date night', 'Home', 'stressed', [92, 80], [81, 62]), mk('Derry Girls', 'p2', 12, 'stressed', 'On in the background', 'Home', 'happy', [88, 93], null, 1), mk('Ford v Ferrari', 'p1', 16, 'bored', 'Quiet night in', 'Home', 'happy', [90, 86]), mk('A Quiet Place', 'both', 24, 'tired', 'With friends', "Friend's place", 'stressed', [58, 30], [34, 18]), ...S.diary]; S.sample = true; rebuild(); save(); draw(); toast('Five made-up entries added');
   },
-  reset: () => { const o = S; S = Object.assign(blank(), { real: true, names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; rebuild(); }); },
+  signin: () => Sync.signIn(), signout: () => Sync.signOut(), addmine: () => { Sync.add(); toast('Added to your account'); }, leavemine: () => { Sync.leave(); toast('Left out'); },
+  linkcode: () => Sync.makeCode(), copycode: () => navigator.clipboard.writeText(Sync.code).then(() => toast('Code copied'), () => toast('Copying is blocked here. Type it in instead')),
+  usecode: async () => { if (await Sync.useCode(codeText)) { codeText = ''; draw(); } }, unlink: v => { if (twice('unlink' + v)) Sync.unlink(v); }, deleteme: () => { if (twice('delete')) { draw(); Sync.remove(); } },
+  reset: () => {
+    if (Sync.on && !twice('reset')) return; // it would clear both people's devices
+    const o = S; S = Object.assign(blank(), { real: true, names: o.names, theme: o.theme, detail: o.detail, route: 'who' }); rebuild(); save(); draw('route'); toast('Everything cleared', () => { S = o; rebuild(); }); },
   undo: () => { if (undo) { undo(); undo = null; save(); draw(); $('#toast').className = ''; } },
 };
 // TMDB asks for this exact notice and its logo, and for JustWatch to be named beside where-to-watch listings.
 const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', watch: 'Where-to-watch listings come from JustWatch, for Australia.', get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
 const api = {
-  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
+  get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES,
   pct: x => Math.round(x * 100), model: () => model,
   list: { mood: Object.entries(MOODS).map(([k, m]) => [k, m.label]), occasion: OCCASIONS.map(x => [x, x]), where: PLACES.map(x => [x, x]) },
 };
 window.App = {
   theme(t) { THEMES[t.id] = t; },
-  names(n) { setNames(n); save(); draw(); },
   async start() {
     root = $('#app'); setNames(); if (!THEMES[S.theme]) S.theme = 'apple'; document.documentElement.dataset.platform = S.theme; listen();
     const boot = $('#boot'), slow = setTimeout(() => { boot.className = `boot-${S.theme} on`; boot.innerHTML = THEMES[S.theme].boot || ''; }, 250);
@@ -225,19 +232,29 @@ window.App = {
     const extra = Catalogue.extra; if (used.some(id => id && !Catalogue.get(id))) await extra(); else setTimeout(extra, 1500);
     if ((S.route === 'log' && !S.draft) || (S.route === 'title' && get(S.title)?.gone !== undefined)) S.route = 'home';
     save(); rebuild(); Catalogue.onchange(() => draw()); if (S.route === 'title') await ready(get(S.title));
-    clearTimeout(slow); draw(); Taste.warm(); if (boot.className) { boot.classList.add('off'); setTimeout(() => boot.className = '', calm() ? 0 : 500); }
+    clearTimeout(slow); draw(); Taste.warm();
+    Sync.start({
+      read: () => ({ names: S.names, quick: S.quick, diary: S.diary, saved: S.saved, hidden: S.hidden }), toast,
+      write(x) { Object.assign(S, x, { sample: x.diary.some(e => e.id[0] === 's') }); setNames(); rebuild(); save(); Taste.warm(); if ([...S.saved, ...S.diary.map(e => e.title), ...Object.keys(S.quick.p1), ...Object.keys(S.quick.p2)].some(id => !Catalogue.get(id))) extra().then(() => { rebuild(); Sync.redraw(); }); },
+      draw(changed) { if (S.route !== 'log' && (changed || S.route === 'settings' || S.route === 'who')) draw(); },
+      offer() { if (S.route === 'who') go('settings'); else if (S.route === 'settings') { scrollTo(0, 0); $$('[data-keep]', root).forEach(e => e.scrollTop = 0); } }, // the offer is at the top
+    });
+    if (S.route === 'who' || S.route === 'settings') Sync.prepare(); if (boot.className) { boot.classList.add('off'); setTimeout(() => boot.className = '', calm() ? 0 : 500); }
   },
 };
 function listen() {
     document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
-    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-askform]')) { S.asked = S.ask; save(); draw('ask'); } });
+    document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { S.asked = S.ask; save(); draw('ask'); } });
     document.addEventListener('input', e => {
       const t = e.target; if (t.type === 'range') paintRange(t);
       if (t.dataset.ask != null) { S.ask = t.value; save(); }
       else if (t.dataset.detail != null) { S.detail = +t.value; save(); clearTimeout(last); last = setTimeout(() => draw(), 60); }
       else if (t.dataset.rate) { const [p, k] = t.dataset.rate.split('.'); (S.draft.ratings[p] ||= { like: 60, fit: 60 })[k] = +t.value; const o = $(`[data-out="${p}.${k}"]`, root); if (o) o.textContent = t.value; save(); }
+      else if (t.dataset.code != null) codeText = t.value;
+      else if (t.dataset.name) { setNames({ [t.dataset.name]: t.value.slice(0, 20) }); save(); }
       else if (t.dataset.date != null && t.value) { S.draft.date = t.value; save(); }
     });
+    document.addEventListener('change', e => { if (e.target.dataset.name) draw(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && ['title', 'log', 'quick', 'themes'].includes(S.route) && !THEMES[S.theme].ownScroll) back(); });
 }
 }

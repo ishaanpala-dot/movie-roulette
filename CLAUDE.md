@@ -41,6 +41,7 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 ## Code layout
 
 - `js/core.js` state, actions, picks. `js/moods.js` moods and Ask. `js/catalogue.js` loads the published catalogue. `js/covers.js` posters behind the `cover()` call, with a plain cover when there isn't one.
+- `js/sync.js` Google sign-in and syncing. Names, ratings, diary, saved and hidden titles live in one Firestore record per profile (`homes/<id of the account that started it>`); everything else stays on the device. Other Google accounts join with a one-time code. Anyone may sign up and gets their own empty profile, so treat everything read from Firestore as untrusted. `firestore.rules` must be pasted into the Firebase console by the owner after any change.
 - `catalogue/` is the weekly job: `fetch.mjs` collects from TMDB, `tone.mjs` scores tone, `build.mjs` writes the files. `.github/workflows/site.yml` runs it and publishes the site. `node catalogue/get-data.mjs` copies the live data for local work.
 - The main list (about 13,000 well-known titles from 2000 on) feeds every suggestion. Older and lesser-known titles are found only by searching.
 - Catalogue data is never committed: TMDB allows it to be kept for six months at most, and git history keeps things forever.
