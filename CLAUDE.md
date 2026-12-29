@@ -49,8 +49,10 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 - The main list (about 13,000 well-known titles from 2000 on) feeds every suggestion. Older and lesser-known titles are found only by searching.
 - Catalogue data is never committed: TMDB allows it to be kept for six months at most, and git history keeps things forever.
 - `themes/<name>/theme.js` and `theme.css`: each theme draws the entire interface from the shared `api`. Themes never read the catalogue directly.
+- `js/themes.js` lists every theme (name, one line, fonts, small picture) for Settings. A theme's own files and fonts are fetched only when it's chosen. If they don't load, the current theme stays, or Glass is used at startup.
+- `js/kit.js` and `css/kit.css` hold the parts the 21 newer themes share: forms, sliders, lists, settings and the wording slots. A new theme supplies its own words, pages and look. Glass, Desktop and Video shop don't use the kit.
+- In theme CSS, `light-dark()` works only for colours. Around a gradient or a number the browser drops the whole line, so use `[data-shade=dark]` for those. Don't name a theme variable `--ink`: covers set it.
 - Plain scripts, no framework, no build step. Keep it that way unless there's a strong reason, and ask first.
-- Lazy-load themes once there are more than a few, so 24 themes don't slow the first load.
 
 ## New requests from testing the prototype
 
@@ -83,16 +85,16 @@ Re-check each one's terms and limits before building on it.
 - Research real references first (published design guidelines, photos of real places) and follow them closely. For the Apple-style theme, match Apple's colours, button placement and corner shapes.
 - No real logos, brand names, characters or app artwork. Capture the feel.
 - Avoid the usual generated look: identical rounded cards, purple gradients, cream with a serif and terracotta, near-black with one neon accent, all-caps labels above headings, fade-up on every section.
-- Done: Glass (`apple`), Desktop (`windows`), Video shop (`videoshop`). The owner is happy with these, so keep their look.
-- To build, in batches the owner approves:
-  - Places: drive-in, grand old cinema, rainy Tokyo night
-  - Moods: blanket fort, pastel dream, film noir
-  - Clean: premium streamer, print magazine, art gallery
-  - Software: retro computer
-  - Cars: Italian supercar, German precision, night street racing
-  - Sport: squash court, stadium scoreboard
-  - Games: pixel arcade, fantasy quest
-  - Holidays: Christmas, Halloween, Diwali, Lunar New Year
+- The first three, Glass (`apple`), Desktop (`windows`) and Video shop (`videoshop`): the owner is happy with these, so keep their look.
+- The other 21 are built:
+  - Clean: `streamer`, `magazine`, `gallery`
+  - Software: `retro`
+  - Moods: `fort`, `pastel`, `noir`
+  - Places: `drivein`, `palace`, `tokyo`
+  - Cars: `supercar`, `precision`, `street`
+  - Sport: `squash`, `scoreboard`
+  - Games: `arcade`, `quest`
+  - Holidays: `christmas`, `halloween`, `diwali`, `lunar`
 
 A theme is finished when every screen works at 390px and 1366px, in light and dark, with the detail slider at 0 and 100, by keyboard, and with no sideways scrolling.
 
