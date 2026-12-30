@@ -23,7 +23,7 @@ This file is committed to a public repo. Keep names, emails, keys and viewing hi
 - **Title page:** poster, details, fit, where to watch, trailer, log, watchlist, never show.
 - **Diary:** mood before and after, occasion, where, and two sliders per person: liked it, suited the mood. Both people rate a shared watch. TV is rated by season.
 - **Detail slider:** one smooth slider from Minimal (a single pick) to Everything. It sets how rich the page looks as well as how much is on it: `A.rich` is 0 up to 15 (no extras), 1 in the middle, and 2 from 70 (a spotlight film across the top of Home).
-- **Quick start:** each person rates about 20 known titles.
+- **Quick start:** each person rates about 20 known titles. These join the watched list with a starting score (90, 70, 35 or 10), marked "From the first 20 ratings". Opening one shows the normal rating form, and saving replaces it.
 - **Catalogue:** as large as practical, 2000 onwards, leaning newer. Older titles are suggested only when Settings goes back that far (`S.since`, on the device: 2000, 1990, 1980, 1970 or any year). Ask and search always cover every year. Include Hollywood, Indian, Korean, Japanese, Chinese-language and Malaysian titles, anime and animation. Drop obscure titles so Shuffle stays good. Show everything, labelled with where to watch in Australia.
 - Christmas titles are pushed down outside December.
 - Nothing is blocked by default. It learns from ratings and "never show".
@@ -35,6 +35,8 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 - A solo rating mostly moves that person and nudges the shared taste. A shared rating does the reverse.
 - "Both" is one blended list that favours titles neither would dislike. Never show separate "person 1 likes" and "person 2 likes" sections.
 - Liking and mood fit are predicted separately.
+- It learns from one list, `watched()` in `js/core.js`: the diary, then any quick-start rating that person hasn't logged properly. The quick-start entries are worked out from `S.quick`, never stored in the diary, so a title never counts twice. Use `A.watched` in themes, not `S.diary`.
+- One favourite must not fill Home: `mix()` in `rowsFor()` keeps neighbours in a row from sharing the same "because you liked", as long as there are other good picks.
 - **Gap to solve:** the prototype's titles have hand-written tone scores (light, funny, cosy, and so on). Real titles won't. Derive them from genres, keywords and overviews, for example by comparing text embeddings with a description of each tone, computed in the catalogue job. Spot-check about 50 known titles.
 - Once there are around 100 ratings, test a small neural network against this model on held-out ratings. Switch only if it predicts better.
 

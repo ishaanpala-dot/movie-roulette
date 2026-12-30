@@ -53,8 +53,8 @@ const ask = () => {
 };
 
 // Diary
-const diary = () => S().diary.filter(d => A.who() === 'both' || d.who === 'both' || d.who === A.who()).map(d => { const t = A.get(d.title), rs = Object.entries(d.ratings), mood = d.moodBefore ? `${MOODS[d.moodBefore].label}${d.moodAfter ? ` to ${MOODS[d.moodAfter].label.toLowerCase()}` : ''}` : '';
-  return { d, t, act: `data-act="edit:${d.id}" data-fk="e-${d.id}"`, fresh: A.justLogged === d.id, title: e(t.title) + (d.season ? `, season ${d.season}` : ''), when: A.niceDate(d.date).replace(/^\w+, /, ''), day: A.niceDate(d.date), who: e(A.NAMES[d.who]), mood, more: S().detail > 45 ? [d.occasion, d.where !== 'Home' && d.where, mood].filter(Boolean).map(e).join(', ') : '', like: Math.round(rs.reduce((a, [, r]) => a + r.like, 0) / rs.length), scores: rs.map(([p, r]) => ({ name: e(A.NAMES[p]), like: r.like, fit: r.fit })) }; });
+const diary = () => A.watched.map(d => { const t = A.get(d.title), rs = Object.entries(d.ratings), mood = d.moodBefore ? `${MOODS[d.moodBefore].label}${d.moodAfter ? ` to ${MOODS[d.moodAfter].label.toLowerCase()}` : ''}` : '';
+  return { d, t, act: `data-act="edit:${d.id}" data-fk="e-${d.id}"`, fresh: A.justLogged === d.id, title: e(t.title) + (d.season ? `, season ${d.season}` : ''), starter: !!d.starter, when: A.when(d).replace(/^\w+, /, ''), day: A.when(d), who: e(A.NAMES[d.who]), mood, more: d.starter ? A.starterNote : S().detail > 45 ? [d.occasion, d.where !== 'Home' && d.where, mood].filter(Boolean).map(e).join(', ') : '', like: Math.round(rs.reduce((a, [, r]) => a + r.like, 0) / rs.length), scores: rs.map(([p, r]) => ({ name: e(A.NAMES[p]), like: r.like, fit: r.fit ?? '–' })) }; });
 const diaryNone = () => `<div class="k-none"><p>${W.diaryNone}</p>${btn('find', W.find)}${A.sync.on ? '' : link('sample', W.sample)}</div>`;
 
 // The log form, in pieces: { t, title, who, rates, fields: [[label, control]], acts }

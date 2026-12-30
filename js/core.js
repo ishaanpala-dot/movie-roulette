@@ -30,13 +30,26 @@ const niceDate = s => { const [y, m, d] = s.split('-'); return new Date(+y, m - 
 const mins = t => t.type === 'tv' ? (t.mins ? `${t.mins} min episodes` : 'Series') : t.mins < 60 ? `${t.mins}m` : `${Math.floor(t.mins / 60)}h ${String(t.mins % 60).padStart(2, '0')}m`;
 const kind = t => t.type === 'tv' ? (t.seasons === 1 ? '1 season' : `${t.seasons} seasons`) : 'Movie';
 let version = 0; // goes up whenever ratings change, so remembered scores are dropped
-const rebuild = () => { model = Taste.build(S.quick, S.diary); version++; };
+// Everything they have watched: the diary, then each person's quick-start ratings as entries of their own. Logging a title
+// properly takes the place of its quick-start rating, so nothing counts twice. Everything the site learns comes from this list.
+const startLike = v => Math.round(Math.max(.1, Math.min(.9, v)) * 100); // hated 10, not for me 35, liked 70, loved 90
+let watchedKept = {};
+const watched = () => {
+  if (watchedKept.v !== version) {
+    const logged = new Set(S.diary.flatMap(e => Object.keys(e.ratings).map(p => p + e.title)));
+    const starters = ['p1', 'p2'].flatMap(p => Object.entries(S.quick[p]).filter(([id, v]) => v != null && !logged.has(p + id)).reverse().map(([id, v]) => ({ id: `q-${p}-${id}`, starter: true, title: id, who: p, season: 0, date: '', moodBefore: '', moodAfter: '', occasion: '', where: 'Home', ratings: { [p]: { like: startLike(v) } } })));
+    watchedKept = { v: version, l: [...S.diary, ...starters] };
+  }
+  return watchedKept.l;
+};
+const theirs = () => { const w = who(); return watched().filter(e => w === 'both' || e.who === 'both' || e.who === w); };
+const rebuild = () => { version++; model = Taste.build(watched()); };
 const who = () => S.viewer || 'both';
 const seen = t => S.diary.some(e => e.title === t.id && (e.who === who() || e.who === 'both' || who() === 'both'));
 // What can be suggested. Older titles wait until Settings lets them in, except in Ask, which passes `every`.
 const inYears = t => t.year >= S.since;
 const fresh = (byType, every) => {
-  const skip = new Set(S.hidden), w = who(); S.diary.forEach(e => { if (e.who === w || e.who === 'both' || w === 'both') skip.add(e.title); });
+  const skip = new Set(S.hidden); theirs().forEach(e => skip.add(e.title));
   const l = TITLES.filter(t => (every || inYears(t)) && !skip.has(t.id) && (!byType || S.type === 'all' || t.type === S.type)); return l.length ? l : TITLES.filter(inYears);
 };
 const moodV = () => S.mood ? MOODS[S.mood].v : null;
@@ -71,13 +84,17 @@ function home() {
 }
 function rowsFor() {
   const all = rank(fresh(S.theme === 'windows'), moodV(), true).map(x => x.t), hero = all[0], used = new Set([hero.id]);
+  // One favourite can't fill a row: neighbours are there because of different ones, as long as there are other good picks.
+  const whys = new Map(), why = t => { if (!whys.has(t)) whys.set(t, score(t).because); return whys.get(t); };
+  const mix = (list, n, near = []) => { const pool = list.slice(0, n * 12), out = []; while (out.length < n && pool.length) { const free = k => pool.findIndex(t => !why(t) || !near.slice(-k).includes(why(t))), i = [free(3), free(2), free(1), 0].find(i => i >= 0), [t] = pool.splice(i, 1); out.push(t); near = [...near, why(t)]; } return out; };
   // Each title appears once on the page, in the first row that wants it.
-  const row = (id, title, list, n = 14, least = 4) => { const items = []; for (const t of list) { if (items.length >= n) break; if (!used.has(t.id)) items.push(t); } if (items.length < least) return null; items.forEach(t => used.add(t.id)); return { id, title, items }; };
+  const row = (id, title, list, n = 14, least = 4) => { const left = list.filter(t => !used.has(t.id)), items = id === 'near' ? left.slice(0, n) : mix(left, n, id === 'top' ? [why(hero)] : []); if (items.length < least) return null; items.forEach(t => used.add(t.id)); return { id, title, items }; };
   const familiar = all.filter(t => t.known >= .12), cat = (id, title, f, list = familiar) => row(id, title, list.filter(f));
   S.saved.forEach(id => used.add(id));
   const wild = wildcard(all.filter(t => !used.has(t.id)));
   const first = row('top', S.mood ? `When you're ${MOODS[S.mood].label.toLowerCase()}` : `Good for ${day()} night`, all.filter(t => t !== wild), 13); if (wild && first) { first.items.splice(3, 0, wild); used.add(wild.id); }
-  const loved = S.diary.filter(e => Object.values(e.ratings).some(r => r && r.like >= 75)).map(e => get(e.title)).find(t => !t.gone);
+  // The latest one they logged and loved. Before there is one, a favourite from the quick start, a different one each day.
+  const liked = theirs().filter(e => Object.entries(e.ratings).some(([p, r]) => r.like >= 75 && (who() === 'both' || p === who())) && !get(e.title).gone), from20 = liked.filter(e => e.starter), pick = liked.find(e => !e.starter) || from20[Math.floor(Date.now() / 864e5) % from20.length], loved = pick && get(pick.title);
   const india = ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Punjabi', 'Bengali', 'Marathi'], year = new Date().getFullYear(), december = new Date().getMonth() === 11;
   const rows = [
     first,
@@ -252,7 +269,11 @@ async function setTheme(id) {
   S.theme = id; root.innerHTML = ''; save(); document.documentElement.dataset.platform = id; if (S.route === 'who') S.route = 'home'; draw(); scrollTo(0, 0);
   setTimeout(() => b.classList.add('off'), calm() ? 0 : 650); setTimeout(() => b.className = '', calm() ? 10 : 1150);
 }
-const newDraft = (t, e) => e ? JSON.parse(JSON.stringify(e)) : { title: t.id, who: who(), season: t.type === 'tv' ? 1 : 0, date: today(), moodBefore: S.mood, moodAfter: '', occasion: '', where: 'Home', ratings: { p1: { like: 60, fit: 60 }, p2: { like: 60, fit: 60 } } };
+// The form for a new entry starts from what they said in the quick start, if they rated it there.
+const firstRatings = id => Object.fromEntries(['p1', 'p2'].map(p => [p, { like: S.quick[p][id] != null ? startLike(S.quick[p][id]) : 60, fit: 60 }]));
+const newDraft = (t, e) => e && e.starter ? { ...e, date: today(), ratings: firstRatings(e.title) } : e ? JSON.parse(JSON.stringify(e)) : { title: t.id, who: who(), season: t.type === 'tv' ? 1 : 0, date: today(), moodBefore: S.mood, moodAfter: '', occasion: '', where: 'Home', ratings: firstRatings(t.id) };
+// Taking an entry off the list takes its quick-start rating with it, or that would come straight back.
+const forget = e => Object.keys(e.ratings).forEach(p => { if (S.quick[p][e.title] != null && !S.diary.some(x => x.title === e.title && x.ratings[p])) S.quick[p] = { ...S.quick[p], [e.title]: null }; });
 
 let sure = '', codeText = ''; // sure: the button waiting for its second tap
 const twice = k => { if (sure === k) { sure = ''; return true; } sure = k; draw(); setTimeout(() => { if (sure === k) { sure = ''; if (S.route === 'settings') draw(); } }, 5000); return false; };
@@ -276,12 +297,13 @@ const ACT = {
   save: (v, b) => { const has = S.saved.includes(v), at = S.saved.indexOf(v); S.saved = has ? S.saved.filter(x => x !== v) : [v, ...S.saved]; if (!has) Motion.fly(b && Motion.coverNear(b, root), THEMES[S.theme]); save(); draw(); toast(has ? 'Off your watchlist' : 'On your watchlist', () => { S.saved = S.saved.filter(x => x !== v); if (has) S.saved.splice(at, 0, v); }); },
   hide: v => { if (S.hidden.includes(v)) { S.hidden = S.hidden.filter(x => x !== v); save(); draw(); toast('It can be suggested again'); return; } S.hidden.push(v); save(); if (S.route === 'title') back(); else draw(); toast(`${get(v).title} won't be suggested`, () => { S.hidden = S.hidden.filter(x => x !== v); }); },
   log: v => { S.draft = newDraft(get(v)); go('log', v); },
-  edit: v => { const e = S.diary.find(x => x.id === v); S.draft = newDraft(null, e); go('log', e.title); },
-  del: v => { const old = S.diary.find(x => x.id === v); if (!old) return; S.diary = S.diary.filter(x => x.id !== v); rebuild(); save(); if (S.route === 'log') { S.draft = null; go('diary'); } else draw(); toast('Removed from the diary', () => { S.diary = [old, ...S.diary].sort((a, b) => b.date.localeCompare(a.date)); rebuild(); }); },
+  edit: v => { const e = watched().find(x => x.id === v); if (!e) return; S.draft = newDraft(null, e); go('log', e.title); },
+  del: v => { const old = watched().find(x => x.id === v), was = { ...S.quick }; if (!old) return; S.diary = S.diary.filter(x => x.id !== v); forget(old); rebuild(); save(); if (S.route === 'log') { S.draft = null; go('diary'); } else draw(); toast('Removed from the diary', () => { if (!old.starter) S.diary = [old, ...S.diary].sort((a, b) => b.date.localeCompare(a.date)); Object.keys(old.ratings).forEach(p => { if (was[p][old.title] != null) S.quick[p] = { ...S.quick[p], [old.title]: was[p][old.title] }; }); rebuild(); }); },
   set: v => { const i = v.indexOf('='), k = v.slice(0, i), x = v.slice(i + 1); S.draft[k] = k === 'season' ? +x : (S.draft[k] === x && !['who'].includes(k) ? '' : x); save(); draw(); },
   done: () => {
     const d = S.draft, ps = d.who === 'both' ? ['p1', 'p2'] : [d.who]; d.ratings = Object.fromEntries(ps.map(p => [p, d.ratings[p] || { like: 60, fit: 60 }]));
-    const edit = !!d.id; if (!edit) d.id = 'd' + Date.now(); S.diary = [d, ...S.diary.filter(x => x.id !== d.id)].sort((a, b) => b.date.localeCompare(a.date)); S.saved = S.saved.filter(x => x !== d.title); S.draft = null; rebuild(); save(); justLogged = d.id; setTimeout(() => justLogged = '', 1600); go('diary'); toast(edit ? 'Changes saved' : 'Added to the diary');
+    const edit = !!d.id; if (!edit || d.starter) d.id = 'd' + Date.now(); delete d.starter; // a quick-start rating becomes a full entry
+    S.diary = [d, ...S.diary.filter(x => x.id !== d.id)].sort((a, b) => b.date.localeCompare(a.date)); S.saved = S.saved.filter(x => x !== d.title); S.draft = null; rebuild(); save(); justLogged = d.id; setTimeout(() => justLogged = '', 1600); go('diary'); toast(edit ? 'Changes saved' : 'Added to the diary');
   },
   quickwho: v => { S.quickWho = v; go('quick'); },
   rate: v => { const q = quick(); if (!q.next) return; const id = q.next.id, p = q.p; Motion.toss($('[data-hero] .cover', root), THEMES[S.theme], v === 'skip' ? null : +v); S.quick[p][id] = v === 'skip' ? null : +v; rebuild(); save(); draw('rate'); },
@@ -317,6 +339,8 @@ const api = {
   trailer: (t, words) => Trailer.html(t, words), get justLogged() { return justLogged; }, get origin() { return origin; },
   // The one-tap watchlist button that sits on a poster.
   add: (t, on = 'check', off = 'plus') => `<button class="add" data-act="save:${t.id}" data-fk="ad${t.id}" aria-pressed="${isSaved(t)}" aria-label="${isSaved(t) ? 'Take' : 'Put'} ${esc(t.title)} ${isSaved(t) ? 'off' : 'on'} your watchlist">${icon(isSaved(t) ? on : off, 2.4)}</button>`,
+  // The watched list for whoever is watching, and the words for an entry that came from the quick start.
+  get watched() { return theirs(); }, when: e => e.starter ? 'Earlier' : niceDate(e.date), starterNote: 'From the first 20 ratings',
   get S() { return S; }, esc, $, $$, get, home, ask, random, quick, similar, score, rank, reason, mins, kind, niceDate, credits, sync: Sync, get codeText() { return codeText; }, sure: (k, first, second) => sure === k ? second : first, get resetText() { return sure === 'reset' ? 'Tap again to clear it on every device' : 'Clear everything'; }, NAMES, initial, who, seen, go, draw, save, toast, calm, topTones, day, THEMES, themeGroups,
   pct: x => Math.round(x * 100), model: () => model,
   list: { mood: Object.entries(MOODS).map(([k, m]) => [k, m.label]), occasion: OCCASIONS.map(x => [x, x]), where: PLACES.map(x => [x, x]) },

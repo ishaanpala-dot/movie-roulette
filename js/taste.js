@@ -45,18 +45,16 @@ const priorFit = (t, mood) => { if (!mood) return .6; let s = 0, w = 0; for (let
 const clamp = x => Math.max(.02, Math.min(.98, x));
 
 window.Taste = {
-  build(quick, diary) {
+  // One list of everything watched. Quick-start entries say how much they liked it and nothing about the mood.
+  build(watched) {
     const like = [], suit = [];
-    ['p1', 'p2'].forEach((p, pi) => {
-      Object.entries(quick[p] || {}).forEach(([id, v]) => { const t = Catalogue.get(id); if (t && v != null) like.push({ t, task: pi, y: v - priorLike(t), up: v - .6 }); });
-    });
-    diary.forEach(e => {
+    watched.forEach(e => {
       const t = Catalogue.get(e.title); if (!t) return;
       ['p1', 'p2'].forEach((p, pi) => {
         const r = e.ratings[p]; if (!r) return;
         const task = e.who === 'both' ? pi + 2 : pi, mood = e.moodBefore ? MOODS[e.moodBefore].v : null, v = r.like / 100;
         like.push({ t, task, y: v - priorLike(t), up: v - .6 });
-        suit.push({ t, task, mood, y: r.fit / 100 - priorFit(t, mood) });
+        if (r.fit != null) suit.push({ t, task, mood, y: r.fit / 100 - priorFit(t, mood) });
       });
     });
     waiting = [...new Set(like.map(o => o.t))].filter(t => !columns.has(t));
