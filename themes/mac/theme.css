@@ -56,3 +56,8 @@
 }
 @keyframes mc-drop{from{opacity:0;transform:translateY(-4px)}}@keyframes mc-ask{from{opacity:0;scale:.96}}@keyframes mc-swap{from{opacity:.2}}@keyframes mc-new{from{background:#FFD60A}}
 .boot-mac{background:#101418;color:#fff}.boot-mac.off{opacity:0;transition:opacity .4s}.mc-boot{display:grid;justify-items:center;gap:46px}.mc-boot i{display:block;width:180px;height:5px;border-radius:3px;background:rgb(255 255 255/.25);overflow:hidden}.mc-boot b{display:block;height:100%;border-radius:3px;background:#fff;animation:mc-load 1.400s ease-out both}@keyframes mc-load{from{width:0}to{width:92%}}
+/* The menu: Dock icons darken while they're held, then hop once when their window opens */
+[data-platform=mac]{
+& .k-nav i{transition:filter .08s}& .k-nav button:active i{filter:brightness(.62)}@media (prefers-reduced-motion:no-preference){& .k-nav [aria-current] i{animation:mc-hop .5s cubic-bezier(.3,0,.4,1)}}
+}
+@keyframes mc-hop{35%{translate:0 -16px}70%{translate:0}84%{translate:0 -4px}}

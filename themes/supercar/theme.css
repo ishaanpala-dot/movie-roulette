@@ -70,3 +70,8 @@
 --pk-r:3px;--pk-w:900;& .spot-reel{grid-area:1/1;align-self:end;justify-self:end;z-index:1;margin:0 max(12px,calc((100% - 1160px)/2)) 14px}& .spot-reel button{transform:skewX(-8deg)}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-open{--sheen:linear-gradient(112deg,#0000 calc(34% + var(--px,0)*46%),rgb(255 255 255/.62) calc(48% + var(--px,0)*46%),#0000 calc(60% + var(--px,0)*46%));--lift:scale(1.045)}& .k-post:hover::before{background:var(--red)}}
 }
+/* The menu: an open gear gate. The lever leans towards the gear you point at and slots home when you press */
+[data-platform=supercar]{
+@media (hover:hover){& .c-gate:has(button:nth-child(1):hover){--x:0!important;--y:0!important}& .c-gate:has(button:nth-child(2):hover){--x:1!important;--y:0!important}& .c-gate:has(button:nth-child(3):hover){--x:2!important;--y:0!important}& .c-gate:has(button:nth-child(4):hover){--x:0!important;--y:1!important}& .c-gate:has(button:nth-child(5):hover){--x:1!important;--y:1!important}& .c-gate:has(>button:hover){--x:2!important;--y:1!important}& .c-gate button:not([aria-current]):hover span{background:#fff;box-shadow:0 0 0 2px #BE0F1B}}
+& .c-knob{transition:left .24s cubic-bezier(.5,0,.2,1) .06s,top .12s,scale .1s}& .c-gate button span{transition:background .15s,transform .1s}& .c-gate button:active span{transform:translateY(2px) scale(.94)}& .c-gate:has(button:active) .c-knob{scale:.84;filter:brightness(1.500)}
+}

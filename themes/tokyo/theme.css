@@ -93,3 +93,9 @@
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-post{transition:box-shadow .2s}& .k-post:hover{box-shadow:0 0 0 1px #fff,0 0 8px 2px #fff,0 0 30px 6px #FF5136;animation:t-neon .5s steps(1)}}
 }
 @keyframes t-neon{0%,40%{opacity:.55}20%,60%{opacity:1}}@keyframes t-rain{to{transform:translate(-21px,119px)}}
+/* The menu: paper lanterns on a wire. They light and sway as you brush past, and bob when you pull one */
+[data-platform=tokyo]{
+& .k-nav button{transition:filter .25s,translate .16s cubic-bezier(.3,1.900,.5,1)}@media (hover:hover){& .k-nav button:not([aria-current]):hover{filter:brightness(1.280) drop-shadow(0 0 13px rgb(255 130 60/.75))}}& .k-nav button:active{translate:0 9px;scale:.97 1.040}& .t-set .ic{transition:rotate .4s}& .t-set:hover .ic{rotate:60deg}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){& .k-nav button:is(:hover,:focus-visible){animation:t-brush 1.200s ease-in-out}}
+}
+@keyframes t-brush{20%{transform:rotate(9deg)}45%{transform:rotate(-7deg)}70%{transform:rotate(4deg)}88%{transform:rotate(-2deg)}}

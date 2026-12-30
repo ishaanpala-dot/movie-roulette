@@ -68,3 +68,8 @@
 --pk-r:6px;--pk-br:4px;--pk-w:600;
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-open{--sheen:radial-gradient(circle at calc(50% + var(--px,0)*50%) calc(50% + var(--py,0)*50%),rgb(255 255 255/.3),#0000 60%)}& .k-open:hover{z-index:2}& .k-open:hover .cover{transform:scale(1.07);box-shadow:0 16px 34px rgb(0 0 0/.45)}}
 }
+/* The menu: a bar slides in beside the icon you're on, icons step forward as you pass and dip as you press */
+[data-platform=streamer]{
+& .k-nav button,& .s-set-b{position:relative;transition:color .15s}& .s-bar .ic{transition:transform .28s cubic-bezier(.3,1.700,.5,1)}@media (hover:hover){& .s-bar button:hover{color:var(--tx)}& .s-bar button:hover .ic{transform:scale(1.240)}}& .s-bar button:active .ic{transform:scale(.8);transition-duration:.06s}& .s-bar button:active{background:linear-gradient(90deg,color-mix(in srgb,var(--tx) 16%,#0000),#0000)}& .k-btn:active{scale:.96}
+@media (min-width:800px){& .k-nav button::after{content:"";position:absolute;left:0;top:50%;width:4px;height:0;background:var(--tx);transition:height .22s cubic-bezier(.3,1.500,.5,1),top .22s cubic-bezier(.3,1.500,.5,1)}& .k-nav button:is(:hover,[aria-current])::after{height:32px;top:calc(50% - 16px)}& .k-nav [aria-current]{box-shadow:none}}
+}

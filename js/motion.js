@@ -6,6 +6,7 @@ const key = e => e.nodeType === 1 ? e.id || e.dataset.key || e.dataset.win || e.
 // Changes only what's different, so a playing trailer, a slider being dragged or a loaded poster stays put.
 function sync(a, b) {
   if (a.nodeType !== 1) { if (a.data !== b.data) a.data = b.data; return; }
+  if (a instanceof SVGElement && a.isEqualNode(b)) return; // a drawing that hasn't changed needn't be gone through
   for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(a.tagName === 'DETAILS' && name === 'open')) a.removeAttribute(name);
   for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value && !(a.tagName === 'DETAILS' && name === 'open')) a.setAttribute(name, value);
   if (a.tagName === 'INPUT') { if (a.value !== b.value) a.value = b.value; return; }

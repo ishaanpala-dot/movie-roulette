@@ -110,3 +110,8 @@
 --pk-s:0 0 0 6px #F7F3E6,0 16px 40px rgb(0 0 0/.5);
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-post{transition:transform .25s,box-shadow .25s}& .k-post:hover{transform:translateY(-5px);box-shadow:0 26px 26px -8px rgb(255 232 168/.75),0 6px 12px rgb(0 0 0/.35)}& .k-open{--sheen:conic-gradient(from 180deg at calc(50% + var(--px,0)*50%) calc(50% + var(--py,0)*50%),#0000 -26deg,rgb(255 246 214/.4) 0deg,#0000 26deg)}}
 }
+/* The menu: the car radio's push buttons. They spring out when you reach for them, go in with a clunk, and the needle swings to the station */
+[data-platform=drivein]{
+& .k-nav button{transition:transform .14s cubic-bezier(.3,1.900,.5,1),box-shadow .14s,background .2s}@media (hover:hover){& .k-nav button:not([aria-current]):hover{transform:translateY(-4px);box-shadow:0 7px 0 #6D7674,0 10px 9px rgb(0 0 0/.4);background:linear-gradient(#fff,#FBE9BE)}& .d-ign{transition:rotate .35s cubic-bezier(.3,1.600,.5,1)}& .d-ign:hover{rotate:55deg}}& .k-nav button:not([aria-current]):active{transform:translateY(4px);box-shadow:0 0 0 #6D7674,inset 0 3px 6px rgb(0 0 0/.35);transition-duration:.05s}& .d-ign:active{rotate:95deg;scale:.94}& .d-dial{transition:background .3s}& .d-radio:has(button:active) .d-dial{background:#4A360F}
+& .d-radio:has(button:nth-child(1):is(:hover,:focus-visible)) .d-dial b{left:10%}& .d-radio:has(button:nth-child(2):is(:hover,:focus-visible)) .d-dial b{left:30%}& .d-radio:has(button:nth-child(3):is(:hover,:focus-visible)) .d-dial b{left:50%}& .d-radio:has(button:nth-child(4):is(:hover,:focus-visible)) .d-dial b{left:70%}& .d-radio:has(button:nth-child(5):is(:hover,:focus-visible)) .d-dial b{left:90%}
+}

@@ -47,3 +47,8 @@
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-open:hover::before{content:"";position:absolute;z-index:3;inset:-7px;pointer-events:none;background:repeating-linear-gradient(90deg,var(--k) 0 6px,var(--w) 6px 12px) 0 0/calc(100% + 12px) 2px repeat-x,repeating-linear-gradient(90deg,var(--k) 0 6px,var(--w) 6px 12px) 0 100%/calc(100% + 12px) 2px repeat-x,repeating-linear-gradient(var(--k) 0 6px,var(--w) 6px 12px) 0 0/2px calc(100% + 12px) repeat-y,repeating-linear-gradient(var(--k) 0 6px,var(--w) 6px 12px) 100% 0/2px calc(100% + 12px) repeat-y;animation:r-ants .5s linear infinite}& .r-win:has(.k-open:hover) .r-x{background:var(--k)}& .spot-plate>*,& .spot-bg .now{animation-timing-function:steps(6)}}
 }
 @keyframes r-ants{to{background-position:12px 0,-12px 100%,0 -12px,100% 12px}}
+/* The menu bar: names turn inside out as you press, then blink twice, the way old menus did */
+[data-platform=retro]{
+@media (hover:hover){& :is(.k-nav button,.r-menu>button):not([aria-current]):hover{box-shadow:inset 0 0 0 2px var(--w),inset 0 0 0 4px var(--k)}}& :is(.k-nav button,.r-menu>button):active{background:var(--k);color:var(--w)}@media (prefers-reduced-motion:no-preference){& .k-nav [aria-current]{animation:r-pick .24s steps(1)}}
+}
+@keyframes r-pick{0%,50%{filter:invert(1)}25%,75%{filter:none}}

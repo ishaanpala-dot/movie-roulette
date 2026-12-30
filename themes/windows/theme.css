@@ -112,3 +112,7 @@
 @media (max-width:799px){& .w-desk>.spot-reel{display:none}}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .w-btn:hover,& .w-nav button:hover,& .w-tile:hover,& .w-task button:hover{background-image:radial-gradient(circle 110px at var(--mx) var(--my),color-mix(in srgb,var(--tx) 13%,transparent),#0000);background-attachment:fixed}& .w-tile .cover{transition:transform .2s cubic-bezier(0,0,0,1),box-shadow .2s}& .w-tile:hover .cover{transform:translateY(-2px);box-shadow:0 8px 16px rgb(0 0 0/.3)}& .w-task button svg{transition:transform .2s cubic-bezier(0,0,0,1)}& .w-task button:hover svg{transform:translateY(-3px)}& .w-task button:active svg{transform:scale(.82)}}
 }
+/* The menu: taskbar icons dip when pressed and spring back, and desktop icons lift */
+[data-platform=windows]{
+& :is(.w-tcen,.w-icons,.w-pins) button svg{transition:transform .26s cubic-bezier(.3,2,.5,1)}@media (hover:hover){& .w-tcen button:hover svg{transform:translateY(-2px)}& :is(.w-icons,.w-pins) button:hover svg{transform:scale(1.060)}}& :is(.w-tcen,.w-icons,.w-pins) button:active svg{transform:scale(.76);transition-duration:.07s}
+}

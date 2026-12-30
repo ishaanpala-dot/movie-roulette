@@ -81,20 +81,22 @@ Re-check each one's terms and limits before building on it.
 
 ## Themes
 
-26 so far, and room for more. Each must feel like a different platform: its own layout, navigation, poster style, controls, motion, loading screen and wording. Changing colours and fonts alone is not a theme.
+27 so far, and room for more. Each must feel like a different platform: its own layout, navigation, poster style, controls, motion, loading screen and wording. Changing colours and fonts alone is not a theme.
 
 - Research real references first (published design guidelines, photos of real places) and follow them closely. For the Apple-style theme, match Apple's colours, button placement and corner shapes.
 - No real logos, brand names, characters or app artwork. Capture the feel.
 - Avoid the usual generated look: identical rounded cards, purple gradients, cream with a serif and terracotta, near-black with one neon accent, all-caps labels above headings, fade-up on every section.
 - The first three, Glass (`apple`), Desktop (`windows`) and Video shop (`videoshop`): the owner is happy with these, so keep their look.
-- The owner found many of the others too alike: same page, different paint. A new or reworked theme needs its own way of browsing Home, and its own shape for the spotlight. Done so far: `gallery` (a wall you walk along), `noir` (an evidence board you drag), `arcade` (a character select), `mac` (windows and a Dock), `guide` (a TV programme grid), `tokyo` (a lane you walk down), `drivein` (a car radio that tunes the screen), `palace` (a stage with acts), `fort` (a pop-up book), `christmas` (an advent calendar), `squash` (a knockout draw), `quest` (a map you travel), `supercar` (a turntable with gears), `streamer` (channels to flick through), `scoreboard` (a league table on turning plates), `pastel` (a hotel lift), `halloween` (portraits by candlelight), `lunar` (scrolls that unroll), `precision` (a measured plot), `street` (a race between titles) and `diwali` (a rangoli you turn). `magazine` and `retro` still have rows under a main pick, and look different enough. `Kit.steps()` handles the wheel, arrow keys and swipes for a Home that moves a step at a time; `K.sets()` gives it the rows, with the main pick first.
+- The owner found many of the others too alike: same page, different paint. A new or reworked theme needs its own way of browsing Home, and its own shape for the spotlight. Done so far: `gallery` (a wall you walk along), `noir` (an evidence board you drag), `arcade` (a character select), `mac` (windows and a Dock), `guide` (a TV programme grid), `tokyo` (a lane you walk down), `drivein` (a car radio that tunes the screen), `palace` (a stage with acts), `fort` (a pop-up book), `christmas` (an advent calendar), `squash` (a knockout draw), `quest` (a map you travel), `supercar` (a turntable with gears), `streamer` (channels to flick through), `scoreboard` (a league table on turning plates), `pastel` (a hotel lift), `halloween` (portraits by candlelight), `lunar` (scrolls that unroll), `precision` (a measured plot), `street` (a race between titles) `diwali` (a rangoli you turn) and `bar` (a back shelf of bottles, with taps that change it). `magazine` and `retro` still have rows under a main pick, and look different enough. `Kit.steps()` handles the wheel, arrow keys and swipes for a Home that moves a step at a time; `K.sets()` gives it the rows, with the main pick first.
+- Each theme's menu is an object from its own world, in its own place: a bell board, lanterns, a filing cabinet, baubles, lift buttons, things on a bar. On laptops they're spread over all four sides, so don't default to a bar along the bottom. Every item must change on hover, change again when pressed, and look open or lit on its own page. Keep `data-act="go:<page>"` and `aria-current` on them. The rules are in each `theme.css` after a comment starting `/* The menu`.
+- A Home that moves a step at a time calls `K.ahead(sets, i)`, so the next posters are ready, and marks what should follow a finger with `data-pull`. Move things with `transform`, not by changing a gradient or a variable on a large area: that made Halloween stutter. On laptops these Homes must fit the screen's height, or the wheel scrolls instead of turning the page.
 - Their Homes use the laptop layout only when the screen is wider than it is tall, so an upright tablet gets the phone layout.
 - A theme's own `data-act` names must not match one in `js/core.js` (such as `look`), or the shared action runs instead.
-- The other 23 are built:
+- The other 24 are built:
   - Clean: `streamer`, `magazine`, `gallery`
   - Software: `retro`, `mac`, `guide`
   - Moods: `fort`, `pastel`, `noir`
-  - Places: `drivein`, `palace`, `tokyo`
+  - Places: `drivein`, `palace`, `tokyo`, `bar`
   - Cars: `supercar`, `precision`, `street`
   - Sport: `squash`, `scoreboard`
   - Games: `arcade`, `quest`

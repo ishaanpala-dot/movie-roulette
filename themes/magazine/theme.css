@@ -52,3 +52,7 @@
 @media (min-width:800px){& .spot-plate{display:grid;grid-template-columns:1fr 1.600fr auto;gap:0 40px;align-items:start}& .spot-plate h1{grid-column:1/-1}& .spot-plate p{margin:0;border-top:1.500px solid #fff;padding-top:10px;text-shadow:none}& .spot-plate .k-acts{margin:0;align-self:end}}
 @media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference){& .k-open .cover{transition:transform .16s,box-shadow .16s}& .k-open:hover .cover{transform:translate(-5px,-5px);box-shadow:5px 5px 0 #E8452C,10px 10px 0 var(--spot)}}
 }
+/* The menu is the masthead. Words are underlined by hand as you pass over them, and the ink slips when you press */
+[data-platform=magazine]{
+& .k-nav button>span{padding-bottom:4px;background:linear-gradient(var(--spot),var(--spot)) 0 100%/0 3px no-repeat;transition:background-size .28s cubic-bezier(.3,0,.1,1)}& .m-fol>button .ic{transition:rotate .4s}@media (hover:hover){& .k-nav button:not([aria-current]):hover{color:var(--spot)}& .k-nav button:not([aria-current]):hover>span{background-size:100% 3px}& .m-fol>button:hover .ic{rotate:60deg}}& .k-nav button:active>span{text-shadow:2px 1.500px 0 rgb(232 69 44/.65);translate:1px 1px}& .k-btn:active{translate:2px 2px;text-shadow:2px 1.500px 0 rgb(232 69 44/.6)}
+}
