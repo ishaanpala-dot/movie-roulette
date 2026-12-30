@@ -213,13 +213,14 @@ function draw(kindOfChange = '') {
   if (kindOfChange === 'route' && shared && th.transitions && !calm()) { const c = from === 'out' ? $('[data-hero] .cover', root) : origin && Motion.coverNear(origin, root); if (Motion.onScreen(c)) { c.style.viewTransitionName = 'poster'; twin = c; } }
   document.documentElement.dataset.nav = kindOfChange === 'route' ? from : '';
   let done = null; // settles once the new page is in place
-  if (kindOfChange === 'route' && th.transitions && document.startViewTransition && !calm()) { const v = document.startViewTransition(paint); done = v.updateCallbackDone.catch(() => {}); v.ready.catch(() => {}); v.finished.catch(() => {}).then(() => { if (twin) twin.style.viewTransitionName = ''; }); } else paint();
+  if (kindOfChange === 'route' && th.transitions && document.startViewTransition && !calm()) { const v = fading = document.startViewTransition(paint); done = v.updateCallbackDone.catch(() => {}); v.ready.catch(() => {}); v.finished.catch(() => {}).then(() => { if (fading === v) fading = null; if (twin) twin.style.viewTransitionName = ''; }); } else paint();
   if (kindOfChange === 'route') { if (done) done.then(() => shared = ''); else shared = ''; }
   return done;
 }
 const paintRange = e => e.style.setProperty('--v', ((e.value - e.min) / (e.max - e.min) * 100) + '%');
 // Give a title's details a moment to arrive, so the page doesn't jump once it's open.
 const ready = t => t && !t.gone && !t.a ? Promise.race([Catalogue.more(t), new Promise(r => setTimeout(r, 350))]) : null;
+let fading = null; // the fade between two pages, while it runs
 let trip = 0, origin = null; // origin: the button that was tapped to open a title
 async function go(route, title, el) {
   if (route === 'settings' || route === 'who') Sync.prepare();
@@ -334,7 +335,10 @@ window.App = {
   },
 };
 function listen() {
-    document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
+    // The browser ignores the whole page during a fade, so a tap then ends the fade and goes to whatever is under it.
+    let early = null;
+    document.addEventListener('pointerdown', () => { early = fading; if (fading) fading.skipTransition(); }, true);
+    document.addEventListener('click', async e => { let at = e.target; if (early && at === document.documentElement) { const v = early; early = null; await v.updateCallbackDone.catch(() => {}); at = document.elementFromPoint(e.clientX, e.clientY) || at; } const b = at.closest('[data-act]'); if (!b || b.disabled) return; const s = b.dataset.act, i = s.indexOf(':'); const k = i < 0 ? s : s.slice(0, i), v = i < 0 ? '' : s.slice(i + 1); if (ACT[k]) ACT[k](v, b, e); else if (THEMES[S.theme].act) THEMES[S.theme].act(k, v, b, e, api); });
     document.addEventListener('focusin', e => { if (e.target.dataset && e.target.dataset.ask != null) Ask.load(); }); // ready by the time they've finished typing
     document.addEventListener('submit', e => { e.preventDefault(); if (e.target.matches('[data-codeform]')) ACT.usecode(); if (e.target.matches('[data-askform]')) { askAgain(); S.asked = S.ask; save(); S.route === 'ask' ? draw('ask') : go('ask'); } });
     document.addEventListener('input', e => {
