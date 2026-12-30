@@ -1,5 +1,6 @@
 // Loads the catalogue that the weekly job publishes in data/. Themes never read this directly.
-// TITLES holds well-known titles from 2000 on. EXTRA holds older and lesser-known ones, only for search and for things already logged.
+// TITLES holds well-known titles: those from 2000 on, then the older ones, in the order Ask's files use. Settings decides how far back suggestions go.
+// EXTRA holds lesser-known ones, only for search and for things already logged.
 window.TITLES = []; window.EXTRA = [];
 {
 const byId = new Map(), files = {}; let M = null, changed = () => {}, timer;
@@ -45,7 +46,7 @@ let extra;
 window.Catalogue = {
   get meta() { return M; }, get: id => byId.get(id), more,
   onchange(f) { changed = f; }, set mine(l) { mine = new Set(l); },
-  async load() { M = await json('meta.json'); TITLES.push(...(await Promise.all(M.parts.map(json))).flat().map(r => new Title(r))); TITLES.forEach((t, i) => t.at = i); },
+  async load() { M = await json('meta.json'); TITLES.push(...(await Promise.all([...M.parts, ...(M.older || [])].map(json))).flat().map(r => new Title(r))); TITLES.forEach((t, i) => t.at = i); },
   extra: () => extra ||= json('search.json').then(l => { EXTRA.push(...l.map(r => new Title(r))); }).catch(() => { extra = null; }),
 };
 }

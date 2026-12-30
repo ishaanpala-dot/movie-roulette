@@ -22,10 +22,11 @@ let list = raw.map(r => {
 }).filter(r => r.year && r.poster && r.overview && r.overview.length > 30 && r.genres.length && r.title && !(r.genres.length === 1 && r.genres[0] === 'Reality' && r.votes < 100));
 console.log(`${raw.length} collected, ${list.length} usable`);
 
-// Well-known titles from 2000 on are the main list, used for every suggestion. The rest are only found by searching.
+// Well-known titles from 2000 on are the main list, used for every suggestion. Older ones held to the same bar are suggested by Ask, and elsewhere
+// when Settings goes back that far. The rest are only found by searching.
 const INDIA = ['hi', 'ta', 'te', 'ml', 'kn', 'pa', 'bn', 'mr'], recent = Date.now() - 540 * 864e5;
 const bar = t => { const m = t.type === 'movie', l = t.lang; return ((t.countries || []).includes('MY') || l === 'ms' ? (m ? 4 : 1) : l === 'en' ? (m ? 400 : 150) : INDIA.includes(l) ? (m ? 40 : 15) : l === 'ko' ? (m ? 80 : 30) : l === 'ja' ? (m ? 120 : 80) : l === 'zh' || l === 'cn' ? (m ? 60 : 20) : m ? 500 : 200) * (new Date(t.date) > recent ? .4 : 1); };
-const pinned = new Set(JSON.parse(fs.readFileSync(new URL('./pinned.json', import.meta.url)))), isMain = t => t.year >= 2000 && (pinned.has(t.id) || (t.votes >= bar(t) && t.rating >= 5.3));
+const pinned = new Set(JSON.parse(fs.readFileSync(new URL('./pinned.json', import.meta.url)))), known = t => pinned.has(t.id) || (t.votes >= bar(t) && t.rating >= 5.3), isMain = t => t.year >= 2000 && known(t), isOlder = t => t.year < 2000 && known(t);
 
 // Work that rarely changes between runs is remembered: poster colours and text positions.
 const cacheFile = `${work}/remembered.json`, old = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile)) : { colour: {}, sim: {} }, keep = { colour: {}, sim: {} };
@@ -57,7 +58,7 @@ async function colours(p) {
   return '';
 }
 async function posters() {
-  const l = list.filter(isMain); let i = 0;
+  const l = list.filter(known); let i = 0;
   await Promise.all(Array.from({ length: 32 }, async () => { while (i < l.length) { const t = l[i++]; t.col = await colours(t.poster); if (t.col) keep.colour[t.poster] = t.col; } }));
   console.log(`Poster colours for ${l.filter(t => t.col).length} of ${l.length}`);
 }
@@ -75,19 +76,19 @@ const linked = fs.existsSync(`${work}/links.json`) ? JSON.parse(fs.readFileSync(
 const row = t => { ({ w: t.w, links: t.links } = merge(t.au, linked[t.id]));
   return [t.id, t.title, t.year, t.mins || 0, t.type === 'tv' ? t.seasons || 1 : 0, langs.indexOf(t.language), t.genres.map(g => genres.indexOf(g)), t.tone.map(x => A[Math.round(x * 35)]).join(''), Math.round(t.q * 100), Math.round(t.known * 100), t.poster.slice(1).replace(/\.jpg$/, ''), t.col || '', t.w[0].map(shop), t.w[1].map(shop), (t.w[2].length ? 1 : 0) + (t.w[3].length ? 2 : 0), (t.countries || []).includes('MY') ? 1 : 0, Math.round((Date.now() - new Date(t.date)) / 864e5) < 120 ? 1 : 0]; };
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(`${out}/about`, { recursive: true });
-const write = (f, d) => fs.writeFileSync(path.join(out, f), JSON.stringify(d)), main = list.filter(isMain), rest = list.filter(t => !isMain(t)), PART = 2000, parts = [];
-for (let k = 0; k < main.length; k += PART) { const f = `titles-${k / PART}.json`; write(f, main.slice(k, k + PART).map(row)); parts.push(f); }
+const write = (f, d) => fs.writeFileSync(path.join(out, f), JSON.stringify(d)), main = list.filter(isMain), older = list.filter(isOlder), rest = list.filter(t => !known(t)), PART = 2000;
+const split = (l, name) => Array.from({ length: Math.ceil(l.length / PART) }, (_, k) => { const f = `${name}-${k}.json`; write(f, l.slice(k * PART, (k + 1) * PART).map(row)); return f; }), parts = split(main, 'titles'), olderParts = split(older, 'older');
 write('search.json', rest.map(row));
 // Longer details are read only when a title is opened, from one of 256 files chosen by the number in its id.
 const about = Array.from({ length: 256 }, () => ({}));
 list.forEach(t => { about[+t.id.slice(1) % 256][t.id] = [brief(t.overview.trim()), brief(t.overview.trim()) === t.overview.trim() ? '' : t.overview.trim(), trailer(t.videos), t.by.slice(0, 2), t.cast.slice(0, 5), t.backdrop ? t.backdrop.slice(1).replace(/\.jpg$/, '') : '', t.w[2].map(shop), t.w[3].map(shop), t.original !== t.title ? t.original : '', t.links.map(([kind, name, url, via]) => [kind, shop(name), url, via ? shop(via) : -1])]; });
 about.forEach((d, k) => write(`about/${k}.json`, d));
 // If the model can't be fetched, the site still publishes and Ask matches key words.
-const ask = await askFiles(main, out).catch(e => { console.log('::warning::No Ask files this time:', e.message); });
-write('meta.json', { ask, built: new Date().toISOString().slice(0, 10), count: main.length, search: rest.length, links: list.filter(t => t.links.length).length, parts, genres, langs, shops });
+const ask = await askFiles([...main, ...older], out).catch(e => { console.log('::warning::No Ask files this time:', e.message); });
+write('meta.json', { ask, built: new Date().toISOString().slice(0, 10), count: main.length, olderCount: older.length, search: rest.length, links: list.filter(t => t.links.length).length, parts, older: olderParts, genres, langs, shops });
 
 const tally = (l, f) => Object.entries(l.reduce((o, t) => { const k = f(t); o[k] = (o[k] || 0) + 1; return o; }, {})).sort((a, b) => b[1] - a[1]).slice(0, 16).map(x => x.join(' ')).join(', ');
-console.log(`${main.length} main titles, ${rest.length} more by search`); console.log('Types', tally(main, t => t.type)); console.log('Languages', tally(main, t => t.language)); console.log('Decades', tally(main, t => Math.floor(t.year / 5) * 5));
+console.log(`${main.length} main titles, ${older.length} well-known older ones, ${rest.length} more by search`); console.log('Older decades', tally(older, t => Math.floor(t.year / 10) * 10)); console.log('Types', tally(main, t => t.type)); console.log('Languages', tally(main, t => t.language)); console.log('Decades', tally(main, t => Math.floor(t.year / 5) * 5));
 console.log('With a trailer', main.filter(t => t.videos.length).length, 'with an Australian listing', main.filter(t => t.w.some(x => x.length)).length, 'with a direct link', main.filter(t => t.links.length).length); console.log('Services', shops.slice(0, 40).join(', '));
 if (main.length < 3000) throw Error('Far fewer titles than expected, so nothing is published');
 process.exit(0);

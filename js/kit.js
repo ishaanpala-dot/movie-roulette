@@ -6,7 +6,7 @@ const W = { save: 'Add to watchlist', saved: 'On your watchlist', log: 'Log as w
   listNone: 'Nothing here yet. Tap the plus on any poster to keep it for later.', listFit: 'Nothing fits that. Turn a filter off to see more.', diaryNone: 'Nothing logged yet. Open a title and log it once you’ve watched it. Each entry teaches it what suits you.', find: 'Log something you watched', sample: 'Fill with made-up entries',
   done: 'Save to diary', cancel: 'Cancel', del: 'Delete', edit: 'Edit entry', add: 'Log', like: 'Liked it', fit: 'Suited the mood', unseen: 'Haven’t seen it', unrate: 'Undo last', enough: 'That’s enough to start', home: 'Home',
   rates: ['Hated it', 'Not for me', 'Liked it', 'Loved it'], min: 'Minimal', max: 'Everything', light: 'Light', dark: 'Dark', auto: 'Auto',
-  watching: 'Who’s watching', services: 'Your streaming services', look: 'Light and dark', detail: 'How much to show', theme: 'Theme', taste: 'Teach it your taste', account: 'Account', data: 'Your data', credits: 'Credits', names: 'Names', ...words };
+  watching: 'Who’s watching', services: 'Your streaming services', look: 'Light and dark', detail: 'How much to show', years: 'How far back to go', theme: 'Theme', taste: 'Teach it your taste', account: 'Account', data: 'Your data', credits: 'Credits', names: 'Names', ...words };
 const e = A.esc, S = () => A.S;
 const btn = (act, label, cls = '', more = '') => `<button class="k-btn ${cls}" data-act="${e(act)}" data-fk="b-${e(act)}" ${more}>${label}</button>`;
 const link = (act, label) => btn(act, label, 'plain');
@@ -33,7 +33,7 @@ const saveBtn = (t, cls = '') => btn(`save:${t.id}`, A.isSaved(t) ? W.saved : W.
 // Title page
 const ways = t => (t.ways || []).length ? t.ways.map(([k, l]) => [k, `<span class="k-ways">${l.map(o => A.option(o)).join('') || 'Available'}</span>`]) : [['Watch on', e(t.where)]];
 const match = t => A.model().n ? A.pct(A.score(t).like) : null; // how likely they are to enjoy it, or nothing until there are ratings
-const fits = t => { if (S().detail <= 15 || t.year < 2000) return []; const s = A.score(t); return [['Likely to enjoy', A.model().n ? `${A.pct(s.like)}%` : 'Needs a few ratings'], ...(S().mood ? [[`Suits ${MOODS[S().mood].label.toLowerCase()}`, `${A.pct(s.fit)}%`]] : []), ['Why', e(A.reason(t))], ...(S().detail > 60 ? [['Confidence', s.sd > .22 ? 'Still learning' : s.sd > .15 ? 'Fair' : 'Good']] : [])]; };
+const fits = t => { if (S().detail <= 15) return []; const s = A.score(t); return [['Likely to enjoy', A.model().n ? `${A.pct(s.like)}%` : 'Needs a few ratings'], ...(S().mood ? [[`Suits ${MOODS[S().mood].label.toLowerCase()}`, `${A.pct(s.fit)}%`]] : []), ['Why', e(A.reason(t))], ...(S().detail > 60 ? [['Confidence', s.sd > .22 ? 'Still learning' : s.sd > .15 ? 'Fair' : 'Good']] : [])]; };
 const facts = t => S().detail <= 40 ? [] : [['Language', e(t.lang)], ['Feels', A.topTones(t, 3).join(', ')], ...(t.by.length ? [[t.type === 'tv' ? 'Created by' : 'Directed by', e(t.by.join(', '))]] : []), ...(t.cast.length ? [['With', e(t.cast.slice(0, 4).join(', '))]] : [])];
 const source = t => `<p class="k-src">${A.credits.listing} <a href="${t.page}" target="_blank" rel="noopener">${A.tmdbText(t)}</a></p>`;
 const watch = t => { const o = A.watchNow(t); return o ? `<a class="k-btn alt" href="${e(o.link)}" target="_blank" rel="noopener noreferrer">Watch on ${e(o.name)}</a>` : ''; };
@@ -79,6 +79,7 @@ const settings = () => { const y = A.sync, s = A.services(), forWho = A.who() ==
     { id: 'services', title: W.services, html: pick(s.list.map(n => [n, n]), S().services, 'service:', W.services) + (s.more ? link('shops', `Show ${s.more} more`) : '') + `<p>Your watchlist can show only what’s on these or free. ${y.on ? 'Shared by every device signed in to this profile.' : 'Saved in this browser.'}</p>` },
     { id: 'look', title: W.look, html: pick([['light', W.light], ['dark', W.dark], ['auto', W.auto]], A.look(), 'look:', W.look) + `<p>${forWho}, on this device. Auto follows the device.</p>` },
     { id: 'detail', title: W.detail, html: `<div class="k-range ends"><span>${W.min}</span><span>${W.max}</span><input type="range" min="0" max="100" value="${S().detail}" data-detail data-fk="kdetail" aria-label="How much to show"></div><p>${A.richText}</p>` },
+    ...(A.years ? [{ id: 'years', title: W.years, html: pick(A.years.list, S().since, 'since:', W.years) + `<p>${A.years.note}</p>` }] : []),
     { id: 'theme', title: W.theme, html: A.themeGroups.map(([g, l]) => `<h3>${g}</h3><div class="k-themes">${l.map(t => `<button data-act="theme:${t.id}" data-fk="th-${t.id}" aria-pressed="${S().theme === t.id}">${t.swatch}<span><b>${t.name}</b><small>${t.line}</small></span></button>`).join('')}</div>`).join('') },
     { id: 'taste', title: W.taste, html: ['p1', 'p2'].map(p => `<p class="k-line"><span>${e(A.NAMES[p])}, ${Object.values(S().quick[p]).filter(v => v != null).length} of 20 rated</span>${link(`quickwho:${p}`, 'Rate titles')}</p>`).join('') },
     { id: 'account', title: W.account, html: account() },
@@ -88,7 +89,7 @@ const settings = () => { const y = A.sync, s = A.services(), forWho = A.who() ==
 const signin = () => A.sync.on ? '' : `<div class="k-signin">${link('signin', 'Sign in with Google')}<small>${e(A.sync.problem) || 'One account for both your phones and laptops'}</small></div>`;
 // Tonight's rows as sets to step through, with the main pick at the head of the first. `stamp` changes when the picks themselves do.
 const sets = () => { const h = A.home(); return h.rows.length ? h.rows.map((r, i) => ({ r, title: r.title, l: i ? r.items : [h.hero, ...r.items] })) : [{ r: { id: 'one' }, title: 'Tonight', l: [h.hero] }]; };
-const stamp = () => [A.S.mood, A.S.viewer, A.S.seed].join('|');
+const stamp = () => [A.S.mood, A.S.viewer, A.S.seed, A.S.since].join('|');
 // Bring the chosen one into the middle of its own list, without moving the page
 // The posters of the sets on either side, fetched at the size this page is showing, so a step never waits for them
 let soon = 0, kept = []; const ahead = (L, i) => { clearTimeout(soon); if (L.length < 2 || navigator.connection?.saveData) return; soon = setTimeout(() => {

@@ -30,7 +30,8 @@ const BARS = {
   movie: [['en', 120], ...INDIA.map(l => [l, l === 'hi' ? 25 : 20]), ['ko', 35], ['ja', 45], ['zh', 25], ['cn', 25], ['ms', 3], ['MY', 5], ['animation', 70], ['any', 300]],
   tv: [['en', 60], ...INDIA.map(l => [l, 8]), ['ko', 15], ['ja', 30], ['zh', 10], ['cn', 5], ['ms', 1], ['MY', 2], ['animation', 40], ['any', 120]],
 };
-const OLD = { movie: [['any', 700], ['hi', 60], ['ko', 100], ['ja', 200], ['cn', 120], ['zh', 100]], tv: [['any', 200]] };
+// Before 2000, only what the build counts as well known, so these follow the bars in build.mjs.
+const OLD = { movie: [['en', 400], ['any', 500], ...INDIA.map(l => [l, 40]), ['ko', 80], ['ja', 120], ['cn', 60], ['zh', 60], ['ms', 4], ['MY', 4]], tv: [['en', 150], ['any', 200], ...INDIA.map(l => [l, 15]), ['ko', 30], ['ja', 80], ['cn', 20], ['zh', 20], ['MY', 1]] };
 const scope = k => k === 'any' ? {} : k === 'MY' ? { with_origin_country: 'MY' } : k === 'animation' ? { with_genres: 16 } : { with_original_language: k };
 const iso = d => d.toISOString().slice(0, 10), today = iso(new Date()), recent = iso(new Date(Date.now() - 540 * 864e5)), year = +today.slice(0, 4);
 const found = new Map(), counts = {};

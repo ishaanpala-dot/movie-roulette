@@ -34,7 +34,7 @@ const G = { animated: 'Animation', animation: 'Animation', cartoon: 'Animation',
 const L = { korean: 'Korean', kdrama: 'Korean', 'k-drama': 'Korean', japanese: 'Japanese', anime: 'Japanese', hindi: 'Hindi', bollywood: 'Hindi', telugu: 'Telugu', tamil: 'Tamil', malayalam: 'Malayalam', punjabi: 'Punjabi', indian: 'Indian', cantonese: 'Cantonese', mandarin: 'Mandarin', chinese: 'Chinese', 'c-drama': 'Mandarin', malaysian: 'Malay', malaysia: 'Malay', malay: 'Malay', french: 'French', spanish: 'Spanish' }, GROUP = { Indian: ['Hindi', 'Tamil', 'Telugu', 'Malayalam', 'Kannada', 'Punjabi', 'Bengali', 'Marathi'], Chinese: ['Mandarin', 'Cantonese'] };
 window.readMood = text => {
   let left = ' ' + text.toLowerCase() + ' ', bare; const drop = (from, re) => from.replace(new RegExp(`[\\w-]*(?:${re.source})[\\w-]*`, 'g'), ' '); // left: the request without its limits. bare: also without its mood words
-  const s = ' ' + text.toLowerCase() + ' ', v = Array(11).fill(0), tags = [], out = { v: null, tags, tones: [], kinds: [], genres: [], langs: [], max: 0, type: '' };
+  const s = ' ' + text.toLowerCase() + ' ', v = Array(11).fill(0), tags = [], out = { v: null, tags, tones: [], kinds: [], genres: [], langs: [], max: 0, type: '', decade: 0 };
   W.forEach(([re, w, label]) => {
     const m = s.match(re); if (!m) return;
     const before = s.slice(Math.max(0, m.index - 16), m.index);
@@ -50,6 +50,8 @@ window.readMood = text => {
   if (out.max) tags.push(`under ${out.max} min`);
   if (/\b(movies?|films?)\b/.test(s)) { out.type = 'movie'; tags.push('movies'); }
   else if (/\b(tv|shows?|series|episodes?|binge)\b/.test(s)) { out.type = 'tv'; tags.push('shows'); }
+  // "80s", "1980s" and "the 2010s", but not "we're in our 60s"
+  m = s.match(/(\b(?:my|our|his|her|their|your)\s+)?(?<!\d)(?:((?:19|20)\d)0|([5-9])0)['’]?s\b/); if (m && !m[1]) { out.decade = m[2] ? m[2] * 10 : 1900 + m[3] * 10; tags.push(`from the ${out.decade}s`); left = left.replace(m[0], ' '); }
   if (v.some(x => x)) out.v = v; out.limits = tags.slice(out.tones.length + out.kinds.length);
   bare = left; W.forEach(([re]) => { if (re.test(s)) bare = drop(bare, re); }); out.left = left; out.bare = bare;
   return out;

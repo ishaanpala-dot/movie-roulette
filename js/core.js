@@ -1,7 +1,7 @@
 // App state and shared logic. Themes ask this for data and draw everything themselves.
 {
 const KEY = 'picker.v1';
-const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], services: [], ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false, look: {}, wl: { stream: false, short: false } });
+const blank = () => ({ names: {}, viewer: '', theme: 'apple', detail: 55, mood: '', quick: { p1: {}, p2: {} }, diary: [], saved: [], hidden: [], services: [], since: 2000, ask: '', asked: '', type: 'all', seed: 7, route: 'who', title: '', draft: null, quickWho: '', sample: false, real: false, look: {}, wl: { stream: false, short: false } });
 // The first draft used other ids for the two people. Anything saved under those moves to p1 and p2, in the same order.
 const convert = o => {
   const old = Object.keys(o.quick || {}).filter(k => k !== 'p1' && k !== 'p2'); if (old.length !== 2) return o;
@@ -33,9 +33,11 @@ let version = 0; // goes up whenever ratings change, so remembered scores are dr
 const rebuild = () => { model = Taste.build(S.quick, S.diary); version++; };
 const who = () => S.viewer || 'both';
 const seen = t => S.diary.some(e => e.title === t.id && (e.who === who() || e.who === 'both' || who() === 'both'));
-const fresh = byType => {
+// What can be suggested. Older titles wait until Settings lets them in, except in Ask, which passes `every`.
+const inYears = t => t.year >= S.since;
+const fresh = (byType, every) => {
   const skip = new Set(S.hidden), w = who(); S.diary.forEach(e => { if (e.who === w || e.who === 'both' || w === 'both') skip.add(e.title); });
-  const l = TITLES.filter(t => !skip.has(t.id) && (!byType || S.type === 'all' || t.type === S.type)); return l.length ? l : TITLES;
+  const l = TITLES.filter(t => (every || inYears(t)) && !skip.has(t.id) && (!byType || S.type === 'all' || t.type === S.type)); return l.length ? l : TITLES.filter(inYears);
 };
 const moodV = () => S.mood ? MOODS[S.mood].v : null;
 // Scoring thousands of titles takes a moment on a phone, so scores are kept until a rating, viewer or mood changes them.
@@ -59,7 +61,7 @@ const wildcard = ranked => { const mid = ranked.slice(60, 460).filter(t => t.kno
 
 let homeKept = {};
 function home() {
-  const type = S.theme === 'windows' ? S.type : 'all', key = [version, who(), S.mood, type, S.seed, S.hidden.length, new Date().toDateString()].join('|');
+  const type = S.theme === 'windows' ? S.type : 'all', key = [version, who(), S.mood, type, S.seed, S.since, S.hidden.length, new Date().toDateString()].join('|');
   if (homeKept.key !== key) homeKept = { key, ...rowsFor() };
   // Saving something adds it to the saved row without rearranging the rest of the page.
   const { hero, wild } = homeKept, rows = [...homeKept.rows], saved = S.saved.map(get).filter(t => t && !t.gone && !seen(t));
@@ -82,6 +84,7 @@ function rowsFor() {
     loved && row('near', `More like ${loved.title}`, nearKept(loved), 10),
     december && cat('xmas', 'Christmas', t => t.genres.includes('Christmas')),
     cat('new', 'From the last few years', t => t.year >= year - 2),
+    S.since < 2000 && cat('old', 'From before 2000', t => t.year < 2000),
     cat('short', 'Under 100 minutes', t => t.type === 'movie' && t.mins < 100),
     cat('ep', 'Half-hour shows', t => t.type === 'tv' && t.mins && t.mins <= 32 && !t.genres.includes('Animation')),
     cat('laugh', 'Proper laughs', t => t.tone[1] > .75),
@@ -136,11 +139,12 @@ function ask() {
   if (m && !near && extra < 4) m.feel = extra ? Math.max(m.feel, .65) : 1; // a few words that name a mood are a mood, with whatever is left as the subject
   const tale = m && m.clear && m.feel < .5;
   const v = !m || !m.feel ? r.v : m.v.map((x, i) => x * m.feel * (r.v ? .5 : 1) + (r.v ? r.v[i] : 0)), genres = tale ? r.genres.filter(g => !LOOSE.includes(g)) : r.genres;
-  let list = fresh(); if (m) list = list.filter(t => t.at != null && t !== near && !m.avoid(t.at));
+  let list = fresh(false, true); if (m) list = list.filter(t => t.at != null && t !== near && !m.avoid(t.at));
   if (genres.length) list = list.filter(t => genres.some(g => t.genres.includes(g)));
   if (r.langs.length) list = list.filter(t => r.langs.includes(t.lang) || (r.malaysian && t.malaysian));
   if (r.max) list = list.filter(t => t.mins && t.mins <= r.max);
   if (r.type) list = list.filter(t => t.type === r.type);
+  if (r.decade) list = list.filter(t => t.year >= r.decade && t.year < r.decade + 10);
   const n = 1 + Math.round(S.detail / 100 * 11);
   const known = !!(r.tags.length || (m ? m.clear : r.v)), tags = !m ? r.tags : tale ? [near ? `titles like ${near.title}` : 'a story like that', ...r.limits] : [...(r.tones.length || m.feel < .25 ? r.tones : [m.label]), ...r.kinds, ...r.limits]; list = list.filter(t => t.known > .1 || t.lang === 'Malay' || t.malaysian);
   const why = x => { if (!tale) return reason(x.t, x.s, v); if (near) return `Close to ${near.title}`; const w = m.why(x.t).slice(0, 3).map(y => `“${y}”`); return w.length ? `Mentions ${w.length > 1 ? `${w.slice(0, -1).join(', ')} and ${w.at(-1)}` : w[0]}` : 'Close to what you described'; };
@@ -158,9 +162,9 @@ const quick = () => {
   return { p, rated, next: rated >= 20 ? null : QUICK.filter(id => !(id in done)).map(get).find(t => !t.gone), left: Math.max(0, 20 - rated) };
 };
 let nearlyKept = {};
-const nearKept = t => { const k = `${t.id}|${version}`; if (nearlyKept.k !== k) nearlyKept = { k, l: near(t, fresh().filter(x => x.known > .12)) }; return nearlyKept.l; };
+const nearKept = t => { const k = `${t.id}|${version}|${S.since}`; if (nearlyKept.k !== k) nearlyKept = { k, l: near(t, fresh().filter(x => x.known > .12)) }; return nearlyKept.l; };
 let simKept = {};
-const similar = t => { const k = `${t.id}|${version}|${who()}|${S.hidden.length}`; if (simKept.k !== k) simKept = { k, l: near(t, fresh().filter(x => x.known > .12)).slice(0, 10) }; return simKept.l; };
+const similar = t => { const k = `${t.id}|${version}|${who()}|${S.since}|${S.hidden.length}`; if (simKept.k !== k) simKept = { k, l: near(t, fresh().filter(x => x.known > .12)).slice(0, 10) }; return simKept.l; };
 
 // The spotlight: towards Everything, a film fills the top of Home, with a few more to flick between. words: { open, b, alt } names the button and its classes.
 let spotAt = '', spotWas = '';
@@ -262,6 +266,7 @@ const ACT = {
   say: v => { askAgain(); S.ask = S.asked = v; save(); draw('ask'); },
   clearask: () => { S.ask = S.asked = ''; save(); draw(); const i = $('[data-ask]'); if (i) i.focus(); },
   look: v => { S.look = { ...S.look, [who()]: v }; save(); draw(); },
+  since: v => { S.since = +v; save(); draw(); },
   wl: v => { S.wl = { ...S.wl, [v]: !S.wl[v] }; save(); draw(); },
   service: v => { S.services = S.services.includes(v) ? S.services.filter(x => x !== v) : [...S.services, v]; Catalogue.mine = S.services; save(); draw(); },
   shops: () => { allShops = true; draw(); },
@@ -297,10 +302,12 @@ const ACT = {
 // TMDB asks for this exact notice and its logo, and for JustWatch to be named beside where-to-watch listings.
 // The links come from a second source, which asks for its full name and a link to it wherever they are shown.
 const SOURCE = '<a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener">Streaming Availability API by Movie of the Night</a>';
-const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', get watch() { return `Where-to-watch listings come from JustWatch, for Australia.${Catalogue.meta.links ? ` Links and some listings are provided by ${SOURCE}.` : ''}`; }, get listing() { return `Listings for Australia, from JustWatch${Catalogue.meta.links ? ` and ${SOURCE}` : ''}.`; }, get size() { return `${(Catalogue.meta.count + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
+const credits = { tmdb: 'This product uses the TMDB API but is not endorsed or certified by TMDB.', logo: '<img class="tmdb" src="img/tmdb.svg" alt="TMDB" width="68" height="49">', get watch() { return `Where-to-watch listings come from JustWatch, for Australia.${Catalogue.meta.links ? ` Links and some listings are provided by ${SOURCE}.` : ''}`; }, get listing() { return `Listings for Australia, from JustWatch${Catalogue.meta.links ? ` and ${SOURCE}` : ''}.`; }, get size() { return `${(Catalogue.meta.count + (Catalogue.meta.olderCount || 0) + Catalogue.meta.search).toLocaleString('en-AU')} titles, updated ${niceDate(Catalogue.meta.built).replace(/^\w+, /, '')}`; } };
 const isSaved = t => S.saved.includes(t.id);
 const api = {
   spot, spotBack, spotReel, spotNow, find: search, get richText() { return S.detail < 8 ? 'One pick, and nothing else.' : S.detail <= 15 ? 'A few rows, with no extras.' : S.detail < 70 ? 'Rows, plus a quick look when you rest on a poster. Go further for a spotlight film across the top of Home.' : 'All of it, with a spotlight film across the top of Home.'; }, get rich() { return S.detail <= 15 ? 0 : S.detail < 70 ? 1 : 2; },
+  // How far back suggestions go. Hidden until the catalogue that has the older titles ready is published.
+  get years() { return Catalogue.meta.older ? { list: [[2000, '2000 on'], [1990, '1990 on'], [1980, '1980 on'], [1970, '1970 on'], [0, 'Any year']], note: 'Home, Shuffle and other suggestions stay within this. Ask always covers every year.' } : null; },
   isSaved, watchlist, services, watchNow, look, has: n => S.services.includes(n), get readyText() { return S.services.length ? 'On your services' : 'Streaming now'; },
   // The same options as one list, so a shop that rents and sells it appears once.
   shopsFor: t => { const rows = []; (t.ways || []).forEach(([k, l]) => (l.length ? l : [{ name: 'Available', link: '' }]).forEach(o => { const r = rows.find(r => r.name === o.name && r.link === o.link); if (r) r.kinds.push(k.toLowerCase()); else rows.push({ ...o, kinds: [k] }); })); return rows.map(r => ({ ...r, kind: r.kinds.length > 2 ? `${r.kinds.slice(0, -1).join(', ')} or ${r.kinds.at(-1)}` : r.kinds.join(' or ') })); },

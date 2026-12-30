@@ -24,7 +24,7 @@ This file is committed to a public repo. Keep names, emails, keys and viewing hi
 - **Diary:** mood before and after, occasion, where, and two sliders per person: liked it, suited the mood. Both people rate a shared watch. TV is rated by season.
 - **Detail slider:** one smooth slider from Minimal (a single pick) to Everything. It sets how rich the page looks as well as how much is on it: `A.rich` is 0 up to 15 (no extras), 1 in the middle, and 2 from 70 (a spotlight film across the top of Home).
 - **Quick start:** each person rates about 20 known titles.
-- **Catalogue:** as large as practical, 2000 onwards, leaning newer. Older titles appear only through search. Include Hollywood, Indian, Korean, Japanese, Chinese-language and Malaysian titles, anime and animation. Drop obscure titles so Shuffle stays good. Show everything, labelled with where to watch in Australia.
+- **Catalogue:** as large as practical, 2000 onwards, leaning newer. Older titles are suggested only when Settings goes back that far (`S.since`, on the device: 2000, 1990, 1980, 1970 or any year). Ask and search always cover every year. Include Hollywood, Indian, Korean, Japanese, Chinese-language and Malaysian titles, anime and animation. Drop obscure titles so Shuffle stays good. Show everything, labelled with where to watch in Australia.
 - Christmas titles are pushed down outside December.
 - Nothing is blocked by default. It learns from ratings and "never show".
 
@@ -47,7 +47,7 @@ Three linked profiles (person 1, person 2, both), as a small Gaussian process. I
 - `js/feel.js` and `css/feel.css` hold the finer touches: the look inside a title when the mouse rests on a poster (or a finger holds it), light that follows the mouse, a cursor for each theme, and the burst on saving. The film banner is `A.spot()` in `js/core.js`. Each theme gives these its own look at the end of its `theme.css`. Everything in the hover card must also be reachable without it.
 - Light, Dark and Auto are kept per viewer in `look`, on the device only. `data-shade` on the root is always `dark` or `light`, for dark-mode touches that `light-dark()` can't do.
 - `catalogue/` is the weekly job: `fetch.mjs` collects from TMDB, `links.mjs` collects links to each service (GitHub secret `STREAMING_KEY`; skipped without it), `services.mjs` puts the two together, `tone.mjs` scores tone, `build.mjs` writes the files. `.github/workflows/site.yml` runs it and publishes the site. `node catalogue/get-data.mjs` copies the live data for local work.
-- The main list (about 13,000 well-known titles from 2000 on) feeds every suggestion. Older and lesser-known titles are found only by searching.
+- `TITLES` holds the main list (about 13,000 well-known titles from 2000 on), then the older ones held to the same bar in `build.mjs`. Ask's files use the same order, so keep it. `fresh()` in `js/core.js` is the one place that applies `S.since`: anything that suggests titles must go through it, and only Ask passes `every`. Lesser-known titles are in `EXTRA`, found only by searching.
 - Catalogue data is never committed: TMDB allows it to be kept for six months at most, and git history keeps things forever.
 - `themes/<name>/theme.js` and `theme.css`: each theme draws the entire interface from the shared `api`. Themes never read the catalogue directly.
 - `js/themes.js` lists every theme (name, one line, fonts, small picture) for Settings. A theme's own files and fonts are fetched only when it's chosen. If they don't load, the current theme stays, or Glass is used at startup.
